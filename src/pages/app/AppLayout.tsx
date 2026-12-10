@@ -1,9 +1,13 @@
-import { useState } from 'react'
-import { NavLink, Link, Outlet } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   IconHome, IconJourney, IconPulse, IconCalendar, IconBook, IconSliders,
-  IconAlert, IconSearch, IconBell, IconLogout, IconHeart, IconMenu, IconClose,
+  IconAlert, IconSearch, IconBell, IconLogout, IconHeart, IconMenu, IconClose, IconSyringe,
 } from '../../components/icons'
+import { useStore, useUser, initials } from '../../lib/store'
+import { useAppointmentReminders, useNotifications, usePregnancy } from '../../lib/hooks'
+import { ARTICLES, SYMPTOMS } from '../../lib/content'
+import { formatLong } from '../../lib/date'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: IconHome, end: true },
@@ -11,11 +15,128 @@ const NAV = [
   { to: '/app/symptoms', label: 'Symptoms', icon: IconPulse },
   { to: '/app/appointments', label: 'Appointments', icon: IconCalendar },
   { to: '/app/resources', label: 'Health Information & Tips', icon: IconBook },
+  { to: '/app/immunisations', label: 'Baby & Immunisations', icon: IconSyringe },
   { to: '/app/settings', label: 'Settings', icon: IconSliders },
 ]
 
+interface SearchHit { kind: string; title: string; sub: string; to: string }
+
+function useSearch(q: string): SearchHit[] {
+  const { data } = useUser()
+  return useMemo(() => {
+    const s = q.trim().toLowerCase()
+    if (s.length < 2) return []
+    const has = (...xs: (string | undefined)[]) => xs.some((x) => x?.toLowerCase().includes(s))
+    const hits: SearchHit[] = []
+    for (const x of SYMPTOMS) if (has(x.name, x.text)) hits.push({ kind: 'Symptom guide', title: x.name, sub: x.text, to: `/app/symptoms?s=${x.id}` })
+    for (const a of ARTICLES) if (has(a.title, a.summary, a.tag)) hits.push({ kind: 'Article', title: a.title, sub: a.summary, to: `/app/resources?a=${a.id}` })
+    for (const a of data.appointments) if (has(a.title, a.location, a.who, a.notes)) hits.push({ kind: 'Appointment', title: a.title, sub: `${formatLong(a.date)}${a.location ? ` · ${a.location}` : ''}`, to: '/app/appointments' })
+    for (const l of data.symptoms) if (has(l.name, l.note)) hits.push({ kind: 'Your log', title: l.name, sub: l.note || `Severity ${l.severity}/10 · ${l.mood}`, to: '/app/symptoms' })
+    return hits.slice(0, 8)
+  }, [q, data.appointments, data.symptoms])
+}
+
+function SearchBox() {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const hits = useSearch(q)
+  const navigate = useNavigate()
+  const go = (to: string) => { navigate(to); setQ(''); setOpen(false) }
+
+  return (
+    <div className="relative hidden max-w-sm flex-1 sm:block">
+      <IconSearch width={15} height={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input
+        className="input !rounded-full !pl-10"
+        placeholder="Search your diary…"
+        aria-label="Search your diary"
+        value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) go(hits[0].to); if (e.key === 'Escape') setOpen(false) }}
+      />
+      {open && q.trim().length >= 2 && (
+        <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-blush bg-white shadow-soft">
+          {hits.length === 0 ? (
+            <p className="px-4 py-3 text-[12px] text-muted">Nothing found for “{q}”.</p>
+          ) : hits.map((h, i) => (
+            <button key={i} type="button" onMouseDown={() => go(h.to)} className="block w-full border-b border-blush px-4 py-2.5 text-left last:border-0 hover:bg-blush/50">
+              <span className="text-[9.5px] font-semibold uppercase tracking-wider text-brand">{h.kind}</span>
+              <span className="block truncate text-[12.5px] font-semibold text-ink">{h.title}</span>
+              <span className="block truncate text-[10.5px] text-muted">{h.sub}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Notifications() {
+  const notes = useNotifications()
+  const { update } = useUser()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!open) return
+    const onClick = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [open])
+
+  const dismiss = (id: string) => update((d) => ({ ...d, dismissed: [...d.dismissed, id] }))
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        aria-label={`Notifications${notes.length ? ` (${notes.length})` : ''}`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-blush bg-white text-muted transition hover:text-brand"
+      >
+        <IconBell width={16} height={16} />
+        {notes.length > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand ring-2 ring-white" />}
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-2 w-[300px] overflow-hidden rounded-2xl border border-blush bg-white shadow-soft">
+          <p className="border-b border-blush px-4 py-2.5 font-serif text-[15px] italic text-ink">Gentle nudges</p>
+          {notes.length === 0 ? (
+            <p className="px-4 py-4 text-[12px] text-muted">You're all caught up. 🌸</p>
+          ) : notes.map((n) => (
+            <div key={n.id} className="flex items-start gap-2 border-b border-blush px-4 py-3 last:border-0">
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { setOpen(false); navigate(n.to) }}>
+                <span className={`block text-[12.5px] font-semibold ${n.tone === 'warn' ? 'text-red-600' : 'text-ink'}`}>{n.title}</span>
+                <span className="block text-[11px] leading-snug text-muted">{n.text}</span>
+              </button>
+              <button type="button" aria-label="Dismiss" onClick={() => dismiss(n.id)} className="text-muted hover:text-brand">
+                <IconClose width={13} height={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const { account, data } = useUser()
+  const { signOut } = useStore()
+  const g = usePregnancy()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  useAppointmentReminders()
+
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+
+  const hospitalPhone = data.profile.hospitalPhone?.replace(/[^\d+]/g, '') || '112'
+  const born = !!data.pregnancy.birthDate
+  const subtitle = born ? 'Baby has arrived 💗' : g.daysToGo < 0 ? `${-g.daysToGo} days past due` : `Week ${g.week} of 40 weeks`
 
   return (
     <div className="flex min-h-screen bg-cream">
@@ -30,7 +151,7 @@ export default function AppLayout() {
 
       <aside
         aria-label="Main navigation"
-        className={`fixed inset-y-0 left-0 z-30 flex h-screen w-[280px] max-w-[85vw] shrink-0 flex-col overflow-y-auto border-r border-blush bg-white px-4 py-6 transition-transform duration-200 lg:sticky lg:z-auto lg:w-[240px] lg:max-w-none lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-30 flex h-screen w-[280px] max-w-[85vw] shrink-0 flex-col overflow-y-auto border-r border-blush bg-white px-4 py-6 transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:w-[240px] lg:max-w-none lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -81,11 +202,14 @@ export default function AppLayout() {
             <IconAlert width={14} height={14} /> Emergency?
           </p>
           <p className="mt-2 text-[8.5px] leading-relaxed text-red-700/70">
-            Experiencing severe headache or reduced baby movement — call your hospital or 112 now
+            Experiencing severe headache, bleeding or reduced baby movement — call your hospital or 112 now
           </p>
-          <button className="mt-3 w-full rounded-full bg-red-600 py-2 text-[9.5px] font-semibold text-white transition hover:bg-red-700">
-            Call my hospital
-          </button>
+          <a
+            href={`tel:${hospitalPhone}`}
+            className="mt-3 block w-full rounded-full bg-red-600 py-2 text-center text-[9.5px] font-semibold text-white transition hover:bg-red-700"
+          >
+            {data.profile.hospitalPhone ? `Call ${data.profile.hospitalName || 'my hospital'}` : 'Call 112'}
+          </a>
         </div>
       </aside>
 
@@ -107,29 +231,29 @@ export default function AppLayout() {
             </span>
           </Link>
 
-          <label className="relative hidden max-w-sm flex-1 sm:block">
-            <IconSearch width={15} height={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input className="input !rounded-full !pl-10" placeholder="Search your diary…" />
-          </label>
+          <SearchBox />
 
           <div className="ml-auto flex items-center gap-3">
-            <button className="relative flex h-9 w-9 items-center justify-center rounded-full border border-blush bg-white text-muted transition hover:text-brand">
-              <IconBell width={16} height={16} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand ring-2 ring-white" />
-            </button>
+            <Notifications />
             <span className="hidden h-6 w-px bg-blush sm:block" />
-            <div className="flex items-center gap-2.5">
+            <Link to="/app/settings" className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-deep text-[11px] font-bold text-white">
-                AD
+                {initials(account.name)}
               </span>
               <div className="hidden leading-tight md:block">
-                <p className="text-[12px] font-semibold text-ink">Amara Diallo</p>
-                <p className="text-[10.5px] text-muted">Week 16 of 40 weeks</p>
+                <p className="text-[12px] font-semibold text-ink">{account.name}</p>
+                <p className="text-[10.5px] text-muted">{subtitle}</p>
               </div>
-            </div>
-            <Link to="/auth/signin" title="Sign out" className="text-muted transition hover:text-brand">
-              <IconLogout width={16} height={16} />
             </Link>
+            <button
+              type="button"
+              title="Sign out"
+              aria-label="Sign out"
+              onClick={() => { signOut(); navigate('/auth/signin') }}
+              className="text-muted transition hover:text-brand"
+            >
+              <IconLogout width={16} height={16} />
+            </button>
           </div>
         </header>
 

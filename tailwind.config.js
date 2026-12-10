@@ -1,17 +1,21 @@
 /** @type {import('tailwindcss').Config} */
+// Colours are CSS variables (see index.css) so the "High contrast" setting can
+// deepen them at runtime without a second stylesheet.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
         brand: {
-          DEFAULT: '#D6226C',
-          deep: '#9C1B52',
+          DEFAULT: v('brand'),
+          deep: v('brand-deep'),
         },
-        blush: '#FBE9F1',
-        ink: '#33202A',
-        muted: '#9B7C89',
-        cream: '#FFF9F4',
+        blush: v('blush'),
+        ink: v('ink'),
+        muted: v('muted'),
+        cream: v('cream'),
       },
       fontFamily: {
         serif: ['Fraunces', 'Georgia', 'serif'],

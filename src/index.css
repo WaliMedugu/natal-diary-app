@@ -2,6 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Brand tokens as RGB triplets (consumed by tailwind.config.js). */
+:root {
+  --brand: 214 34 108;      /* #D6226C */
+  --brand-deep: 156 27 82;  /* #9C1B52 */
+  --blush: 251 233 241;     /* #FBE9F1 */
+  --ink: 51 32 42;          /* #33202A */
+  --muted: 155 124 137;     /* #9B7C89 */
+  --cream: 255 249 244;     /* #FFF9F4 */
+}
+
+/* Settings → Accessibility → High contrast */
+:root.hc {
+  --brand: 176 20 86;
+  --brand-deep: 120 14 60;
+  --blush: 240 200 218;
+  --ink: 20 10 15;
+  --muted: 92 64 76;
+  --cream: 255 255 255;
+}
+
+/* Settings → Accessibility → Text size. Most sizes in the Figma build are px,
+   so we scale the whole app rather than the root font-size. */
+:root[data-text-size='1'] #root { zoom: 0.92; }
+:root[data-text-size='3'] #root { zoom: 1.12; }
+
+/* Settings → Accessibility → Reduce motion (and the OS-level preference). */
+:root.reduce-motion *,
+:root.reduce-motion *::before,
+:root.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
 @layer base {
   html {
     @apply antialiased;
@@ -16,13 +52,16 @@
     @apply rounded-2xl border border-blush bg-white p-5 shadow-soft;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-[13px] font-semibold text-white transition hover:bg-brand-deep active:scale-[0.98];
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-[13px] font-semibold text-white transition hover:bg-brand-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-blush bg-white px-6 py-3 text-[13px] font-semibold text-brand-deep transition hover:bg-blush;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-blush bg-white px-6 py-3 text-[13px] font-semibold text-brand-deep transition hover:bg-blush disabled:cursor-not-allowed disabled:opacity-60;
   }
   .input {
     @apply w-full rounded-xl border border-blush bg-white px-3.5 py-2.5 text-[13px] text-ink outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/15;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-red-300 focus:border-red-400 focus:ring-red-100;
   }
   .label {
     @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted;
