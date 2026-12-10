@@ -5,7 +5,9 @@ It turns a mother's estimated due date (EDD) into a personal care timeline: week
 baby development, antenatal visit reminders, trimester guidance, red-flag symptom warnings,
 a kick counter and the newborn immunisation tracker.
 
-React 18 + Vite + Tailwind CSS, built from the team's Figma frames.
+React 18 + Vite + Tailwind CSS. The UI follows the team's Figma file (NATAL DIARY → **Final UI** page):
+spacing, colours, type (Lora + Inter) and copy were taken from Figma's own CSS export, and the
+illustrations, logo and photos in `src/assets` are the originals from the file.
 
 ## Run it
 
@@ -22,13 +24,13 @@ sign-in page for a pre-filled diary at 16 weeks.
 | Area | Features |
 | --- | --- |
 | Onboarding | Sign up / sign in (PBKDF2-hashed, device-local), about you (blood group, genotype, BMI inputs), EDD **or** last-period date, clinic + phone, recap that can pre-fill the WHO 8-contact ANC schedule |
-| Dashboard | Live week / days-to-go ring, baby size, weight gain vs. IOM guide by BMI, next visit, daily activities (per day), trimester tips, upcoming appointments |
+| Dashboard | Days-to-go ring, baby size, trimester, next ANC visit, water tracker, daily advice, trimester tips (kick counter), upcoming appointments, possible symptoms |
 | My Journey | Week-by-week development (weeks 4–40, Nigerian size comparisons), browse any week, calendar strip, trimester checklist, trimester cards |
 | Symptoms | Symptom library filtered by trimester, WHO danger signs, "what helps / call your clinic if" guidance, symptom + mood + severity log, red-flag alerts with one-tap call, kick counter |
 | Appointments | Month calendar with dots and due date, upcoming/past, create/edit/confirm/complete/miss/delete, browser reminder 24 h before |
-| Health info | 10 articles with category filters, reader, save for later |
+| Health info | 12 articles with the Figma categories (For you, Pregnancy, Nutrition, Labour & birth, Newborn care, Mental wellbeing), featured article, reader |
 | Baby & Immunisations | Nigeria NPI schedule from birth date (or previewed from EDD), mark doses given, overdue/due-soon states |
-| Settings | Edit profile and pregnancy, reminder toggles, text size, high contrast, reduce motion, export JSON, delete diary |
+| Settings | Edit profile and pregnancy (save bar appears on change), gentle reminders, reminder delivery, change password, privacy, download my data, help, sign out, delete account |
 | Shell | Global search (symptoms, articles, appointments, logs), notification centre, emergency button that calls the saved clinic or 112 |
 
 ## Structure

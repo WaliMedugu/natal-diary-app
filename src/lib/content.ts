@@ -12,12 +12,17 @@
 
 export type Trimester = 1 | 2 | 3
 
+export type SymptomCategory = 'Body' | 'Digestion' | 'Sleep' | 'Skin' | 'Warning sign'
+
 export interface SymptomInfo {
   id: string
   name: string
-  level: 'Common' | 'Mild' | 'Watch' | 'Urgent'
+  category: SymptomCategory
   trimesters: Trimester[]
+  /** Card description (Figma: one or two short lines). */
   text: string
+  /** Dashboard "Possible symptoms this trimester" subtitle. */
+  short: string
   /** What usually helps. */
   care: string
   /** When to stop self-care and call the clinic. */
@@ -27,27 +32,28 @@ export interface SymptomInfo {
 }
 
 export const SYMPTOMS: SymptomInfo[] = [
-  { id: 'nausea', name: 'Nausea', level: 'Mild', trimesters: [1, 2], text: 'Often strongest in the morning; ginger tea and dry crackers are old friends.', care: 'Eat small meals every 2–3 hours, sip cold water, try ginger, avoid strong smells and oily food.', callIf: 'You cannot keep any food or fluids down for 24 hours, or you feel dizzy and pass very little urine.' },
-  { id: 'vomiting', name: 'Severe vomiting', level: 'Watch', trimesters: [1, 2], text: 'Vomiting many times a day is more than ordinary morning sickness.', care: 'Sip fluids little and often; oral rehydration salts can help.', callIf: 'You vomit more than 3–4 times a day or cannot keep water down — this can cause dehydration.' },
-  { id: 'fatigue', name: 'Fatigue', level: 'Common', trimesters: [1, 3], text: 'A heavy, bone-deep tiredness as your body builds the placenta.', care: 'Rest when you can, go to bed earlier, and eat iron-rich foods.', callIf: 'Tiredness comes with breathlessness, a racing heart or very pale skin (signs of anaemia).' },
-  { id: 'breast', name: 'Breast tenderness', level: 'Common', trimesters: [1], text: 'Sensitivity comes and goes as hormones continue their gentle dance.', care: 'A soft, supportive bra (including at night) helps.', callIf: 'One area becomes red, hot and painful with fever.' },
-  { id: 'back', name: 'Back pain', level: 'Common', trimesters: [2, 3], text: 'A dull, persistent ache across the lower back as your centre of gravity shifts.', care: 'Flat shoes, bend at the knees, warm compress, and sleep on your side with a pillow between your knees.', callIf: 'Pain comes in regular waves, or comes with fever, bleeding or pain when passing urine.' },
-  { id: 'cramps', name: 'Leg cramps', level: 'Common', trimesters: [2, 3], text: 'Sudden tight cramps, often at night — gentle stretching helps ease them.', care: 'Stretch calves before bed, stay hydrated, walk daily.', callIf: 'One leg is swollen, red, warm and painful — this can be a blood clot.' },
-  { id: 'heartburn', name: 'Heartburn', level: 'Mild', trimesters: [2, 3], text: 'A burning feeling after meals; smaller, slower meals bring real relief.', care: 'Eat smaller meals, avoid pepper-heavy and oily food late at night, stay upright after eating.', callIf: 'Pain is severe, high under the ribs, or comes with headache or vision changes.' },
-  { id: 'swelling', name: 'Swollen feet & ankles', level: 'Mild', trimesters: [2, 3], text: 'Mild puffiness by evening is normal; elevate your feet when you can.', care: 'Put your feet up, avoid standing for long periods, drink water.', callIf: 'Your face or hands swell suddenly, or swelling comes with a headache — check your blood pressure.' },
-  { id: 'constipation', name: 'Constipation', level: 'Common', trimesters: [1, 2, 3], text: 'Hormones slow digestion, and iron tablets can add to it.', care: 'More water, fruit, vegetables, beans and whole grains; gentle daily walks.', callIf: 'You have bleeding from the back passage or severe tummy pain.' },
-  { id: 'headache-mild', name: 'Mild headache', level: 'Mild', trimesters: [1, 2], text: 'Hormones, hunger and dehydration can all bring on a headache.', care: 'Rest, drink water, eat regularly. Paracetamol is generally considered safe — ask your clinic.', callIf: 'The headache is severe, will not go away, or comes with blurred vision or swelling.' },
-  { id: 'braxton', name: 'Practice contractions', level: 'Mild', trimesters: [3], text: 'Irregular tightening of the belly (Braxton Hicks) that fades with rest.', care: 'Change position, drink water, rest.', callIf: 'Tightenings become regular, stronger and closer together — especially before 37 weeks.' },
-  { id: 'sleep', name: 'Trouble sleeping', level: 'Common', trimesters: [3], text: 'A growing bump, a busy mind and night-time trips to the toilet.', care: 'Sleep on your side, use pillows for support, keep a calm bedtime routine.', callIf: 'You feel low, hopeless or anxious most days.' },
+  { id: 'back', name: 'Back pain', category: 'Body', trimesters: [2, 3], short: 'Common in week 20 – 28', text: 'Lower back aches as your bump grows and posture changes.', care: 'Flat shoes, bend at the knees, a warm compress, and sleep on your side with a pillow between your knees.', callIf: 'Pain comes in regular waves, or comes with fever, bleeding or pain when passing urine.' },
+  { id: 'swelling', name: 'Swollen feet & ankles', category: 'Body', trimesters: [2, 3], short: 'Mild swelling is normal', text: 'Mild puffiness by evening, worse in hot weather.', care: 'Put your feet up, avoid standing for long periods, drink water.', callIf: 'Your face or hands swell suddenly, or swelling comes with a headache — get your blood pressure checked.' },
+  { id: 'braxton', name: 'Braxton Hicks', category: 'Digestion', trimesters: [2, 3], short: 'Practice contractions', text: 'Painless, irregular tightening of the bump. Practice contractions.', care: 'Change position, drink water, rest.', callIf: 'Tightenings become regular, stronger and closer together — especially before 37 weeks.' },
+  { id: 'stretch', name: 'Stretch marks', category: 'Skin', trimesters: [2, 3], short: 'Pink or dark streaks', text: 'Pink or dark streaks on belly, hips or breasts.', care: 'Keep skin moisturised with shea butter or a plain cream. They fade with time after birth.', callIf: 'Your skin is very itchy, especially on the palms and soles — this can be a liver condition.' },
+  { id: 'sleep', name: 'Trouble sleeping', category: 'Sleep', trimesters: [2, 3], short: 'Hard to get comfortable', text: 'Hard to get comfortable, frequent trips to the toilet.', care: 'Sleep on your side, use pillows for support, keep a calm bedtime routine.', callIf: 'You feel low, hopeless or anxious most days.' },
+  { id: 'severe-headache', name: 'Severe headache & blurred vision', category: 'Warning sign', trimesters: [2, 3], redFlag: true, short: 'Get checked the same day', text: 'Could be a sign of pre-eclampsia. Get checked the same day.', care: 'Do not wait for it to pass.', callIf: 'Always — go to hospital now. Pre-eclampsia is a leading cause of maternal deaths in Nigeria and is treatable when caught early.' },
+  { id: 'cramps', name: 'Leg cramps', category: 'Body', trimesters: [2, 3], short: 'Often at night', text: 'Sudden tight cramps, often at night. Gentle stretching helps.', care: 'Stretch your calves before bed, stay hydrated, walk daily.', callIf: 'One leg is swollen, red, warm and painful — this can be a blood clot.' },
+  { id: 'heartburn', name: 'Heartburn', category: 'Digestion', trimesters: [2, 3], short: 'After heavy meals', text: 'A burning feeling after meals; smaller, slower meals help.', care: 'Eat smaller meals, avoid pepper-heavy and oily food late at night, stay upright after eating.', callIf: 'Pain is severe, high under the ribs, or comes with headache or vision changes.' },
+  { id: 'constipation', name: 'Constipation', category: 'Digestion', trimesters: [1, 2, 3], short: 'Iron tablets can add to it', text: 'Hormones slow digestion, and iron tablets can add to it.', care: 'More water, fruit, vegetables, beans and whole grains; gentle daily walks.', callIf: 'You have bleeding from the back passage or severe tummy pain.' },
+  { id: 'nausea', name: 'Nausea', category: 'Digestion', trimesters: [1, 2], short: 'Often in the morning', text: 'Often strongest in the morning; ginger tea and dry crackers help.', care: 'Eat small meals every 2–3 hours, sip cold water, try ginger, avoid strong smells and oily food.', callIf: 'You cannot keep any food or fluids down for 24 hours, or you feel dizzy and pass very little urine.' },
+  { id: 'vomiting', name: 'Severe vomiting', category: 'Digestion', trimesters: [1, 2], short: 'More than morning sickness', text: 'Vomiting many times a day is more than ordinary morning sickness.', care: 'Sip fluids little and often; oral rehydration salts can help.', callIf: 'You vomit more than 3–4 times a day or cannot keep water down — this can cause dehydration.' },
+  { id: 'fatigue', name: 'Fatigue', category: 'Sleep', trimesters: [1, 3], short: 'Rest when you can', text: 'A heavy, bone-deep tiredness as your body works hard.', care: 'Rest when you can, go to bed earlier, and eat iron-rich foods.', callIf: 'Tiredness comes with breathlessness, a racing heart or very pale skin (signs of anaemia).' },
+  { id: 'breast', name: 'Breast tenderness', category: 'Body', trimesters: [1], short: 'Comes and goes', text: 'Sensitivity comes and goes as hormones change.', care: 'A soft, supportive bra (including at night) helps.', callIf: 'One area becomes red, hot and painful with fever.' },
+  { id: 'itching', name: 'Itchy skin', category: 'Skin', trimesters: [2, 3], short: 'Stretching skin itches', text: 'Mild itching as your skin stretches over the bump.', care: 'Loose cotton clothes, cool showers and an unscented moisturiser.', callIf: 'Itching is intense, worse at night, or on your palms and soles.' },
+  { id: 'mood', name: 'Low mood or worry', category: 'Sleep', trimesters: [1, 2, 3], short: 'Your feelings matter', text: 'Feeling anxious, tearful or low between visits.', care: 'Talk to someone you trust, rest, get some daylight and gentle movement.', callIf: 'You feel hopeless or anxious most days for two weeks, or have thoughts of harming yourself.' },
   // Red flags — always same-day care.
-  { id: 'bleeding', name: 'Vaginal bleeding', level: 'Urgent', trimesters: [1, 2, 3], redFlag: true, text: 'Any bleeding in pregnancy should be checked.', care: 'Lie down, use a pad (not a tampon) and note how much you are losing.', callIf: 'Always — call your clinic or go to hospital now.' },
-  { id: 'severe-headache', name: 'Severe headache or blurred vision', level: 'Urgent', trimesters: [2, 3], redFlag: true, text: 'Can be a sign of pre-eclampsia (high blood pressure in pregnancy).', care: 'Do not wait for it to pass.', callIf: 'Always — go to hospital now. Pre-eclampsia is a leading cause of maternal deaths in Nigeria and is treatable when caught early.' },
-  { id: 'reduced-movement', name: 'Reduced baby movement', level: 'Urgent', trimesters: [3], redFlag: true, text: 'A change in your baby’s usual pattern of movements.', care: 'Lie on your left side and focus on movements for up to 2 hours.', callIf: 'Fewer than 10 movements in 2 hours, or movements feel weaker than usual — go to hospital today.' },
-  { id: 'fever', name: 'Fever or chills', level: 'Urgent', trimesters: [1, 2, 3], redFlag: true, text: 'Fever in pregnancy may be malaria or an infection.', care: 'Drink fluids. Do not self-treat malaria without a test.', callIf: 'Temperature is 38 °C or higher — get tested and treated the same day.' },
-  { id: 'waters', name: 'Fluid leaking from the vagina', level: 'Urgent', trimesters: [2, 3], redFlag: true, text: 'A gush or steady trickle of clear fluid may mean your waters have broken.', care: 'Use a pad and note the colour of the fluid.', callIf: 'Always — go to hospital, especially before 37 weeks or if the fluid is green or brown.' },
-  { id: 'belly-pain', name: 'Severe belly pain', level: 'Urgent', trimesters: [1, 2, 3], redFlag: true, text: 'Strong or constant pain in the abdomen is never something to wait out.', care: 'Stop and rest while you arrange to be seen.', callIf: 'Always — go to hospital now.' },
-  { id: 'fits', name: 'Fits or fainting', level: 'Urgent', trimesters: [1, 2, 3], redFlag: true, text: 'Convulsions or loss of consciousness are an emergency.', care: 'Someone with you should call for help immediately.', callIf: 'Always — call 112 or go to the nearest hospital now.' },
-  { id: 'breathless', name: 'Difficulty breathing', level: 'Urgent', trimesters: [1, 2, 3], redFlag: true, text: 'Sudden breathlessness or chest pain needs urgent care.', care: 'Sit upright and stay calm.', callIf: 'Always — get urgent medical help.' },
+  { id: 'bleeding', name: 'Vaginal bleeding', category: 'Warning sign', trimesters: [1, 2, 3], redFlag: true, short: 'Always get checked', text: 'Any bleeding in pregnancy should be checked straight away.', care: 'Lie down, use a pad (not a tampon) and note how much you are losing.', callIf: 'Always — call your clinic or go to hospital now.' },
+  { id: 'reduced-movement', name: 'Reduced baby movement', category: 'Warning sign', trimesters: [2, 3], redFlag: true, short: 'Act the same day', text: 'Fewer or weaker movements than your baby’s usual pattern.', care: 'Lie on your left side and focus on movements for up to 2 hours.', callIf: 'Fewer than 10 movements in 2 hours, or movements feel weaker than usual — go to hospital today.' },
+  { id: 'fever', name: 'Fever or chills', category: 'Warning sign', trimesters: [1, 2, 3], redFlag: true, short: 'Get tested for malaria', text: 'Fever in pregnancy may be malaria or an infection.', care: 'Drink fluids. Do not self-treat malaria without a test.', callIf: 'Temperature is 38 °C or higher — get tested and treated the same day.' },
+  { id: 'waters', name: 'Fluid leaking', category: 'Warning sign', trimesters: [2, 3], redFlag: true, short: 'Your waters may have broken', text: 'A gush or trickle of fluid may mean your waters have broken.', care: 'Use a pad and note the colour of the fluid.', callIf: 'Always — go to hospital, especially before 37 weeks or if the fluid is green or brown.' },
+  { id: 'belly-pain', name: 'Severe belly pain', category: 'Warning sign', trimesters: [1, 2, 3], redFlag: true, short: 'Never wait it out', text: 'Strong or constant pain in the abdomen is never something to wait out.', care: 'Stop and rest while you arrange to be seen.', callIf: 'Always — go to hospital now.' },
+  { id: 'fits', name: 'Fits or fainting', category: 'Warning sign', trimesters: [1, 2, 3], redFlag: true, short: 'Emergency — call 112', text: 'Convulsions or loss of consciousness are an emergency.', care: 'Someone with you should call for help immediately.', callIf: 'Always — call 112 or go to the nearest hospital now.' },
 ]
 
 export const RED_FLAG_IDS = SYMPTOMS.filter((s) => s.redFlag).map((s) => s.id)
@@ -60,50 +66,69 @@ export function symptomById(id: string) {
 /* Tips, checklists and daily activities                               */
 /* ------------------------------------------------------------------ */
 
-export const TRIMESTER_INFO: Record<Trimester, { weeks: string; title: string; text: string }> = {
-  1: { weeks: 'Weeks 1–13', title: 'The quiet beginning', text: 'Nausea, hope and a secret only you know.' },
-  2: { weeks: 'Weeks 14–27', title: 'The golden middle', text: 'More energy, first flutters, that telltale glow.' },
-  3: { weeks: 'Weeks 28–40', title: 'The home stretch', text: 'Nesting, counting down, almost in your arms.' },
+export const TRIMESTER_INFO: Record<Trimester, { name: string; weeks: string; range: [number, number]; text: string }> = {
+  1: { name: 'First trimester', weeks: 'Weeks 1 – 12', range: [1, 12], text: 'Organs form, morning sickness peaks. Folic acid and early booking matter most.' },
+  2: { name: 'Second trimester', weeks: 'Weeks 13 – 27', range: [13, 27], text: 'Energy returns, bump shows, and you’ll feel your baby move. Anatomy scan happens here.' },
+  3: { name: 'Third trimester', weeks: 'Weeks 28 – 40', range: [28, 40], text: 'Baby gains weight and gets into position. Prepare your hospital bag and birth plan.' },
 }
 
-export const TIPS: Record<Trimester, { title: string; text: string }[]> = {
+export type TipIcon = 'shield' | 'moon' | 'heart' | 'drop' | 'bowl' | 'sparkle' | 'walk' | 'pill'
+
+export const TIPS: Record<Trimester, { title: string; text: string; icon: TipIcon }[]> = {
   1: [
-    { title: 'Take folic acid daily', text: 'It protects your baby’s brain and spine as they form.' },
-    { title: 'Book your first visit early', text: 'Your booking visit checks blood pressure, blood group and more.' },
-    { title: 'Small, frequent meals', text: 'An empty stomach often makes nausea worse.' },
+    { title: 'Take folic acid daily', text: 'It protects your baby’s brain and spine as they form.', icon: 'pill' },
+    { title: 'Book your first visit', text: 'Aim to be seen at the antenatal clinic before 12 weeks.', icon: 'heart' },
+    { title: 'Small, frequent meals', text: 'An empty stomach often makes nausea worse.', icon: 'bowl' },
+    { title: 'Stay hydrated', text: 'Aim for 8 – 10 cups of water, more in the heat.', icon: 'drop' },
   ],
   2: [
-    { title: 'Sleep on your side', text: 'Left-side sleeping boosts blood flow to your little one.' },
-    { title: 'Eat iron-rich foods', text: 'Beans, ugu, liver and lean meat help keep your energy steady.' },
-    { title: 'Stay gently active', text: 'A daily walk keeps aches at bay and lifts your mood.' },
+    { title: 'Sleep under a treated net', text: 'Malaria is riskier in pregnancy. Ask about your IPTp doses at ANC.', icon: 'shield' },
+    { title: 'Sleep on your left side', text: 'It improves blood flow to your baby and kidneys.', icon: 'moon' },
+    { title: 'Count kicks daily', text: 'Get to know your baby’s movement pattern from now.', icon: 'heart' },
+    { title: 'Stay hydrated', text: 'Aim for 8 – 10 cups of water, more in the heat.', icon: 'drop' },
   ],
   3: [
-    { title: 'Know your baby’s movements', text: 'Learn their pattern — and act the same day if it changes.' },
-    { title: 'Pack your hospital bag', text: 'Wrappers, baby clothes, pads, your antenatal card and ID.' },
-    { title: 'Sleep under a treated net', text: 'Malaria is more dangerous in pregnancy — protect yourself nightly.' },
+    { title: 'Count kicks daily', text: 'Act the same day if your baby moves less than usual.', icon: 'heart' },
+    { title: 'Sleep on your left side', text: 'Side-sleeping is safer for your baby from 28 weeks.', icon: 'moon' },
+    { title: 'Sleep under a treated net', text: 'Keep protecting yourself from malaria every night.', icon: 'shield' },
+    { title: 'Pack your hospital bag', text: 'Antenatal card, wrappers, pads and baby’s first clothes.', icon: 'sparkle' },
   ],
 }
+
+/** One piece of advice per day, rotated by date. */
+export const DAILY_ADVICE: { title: string; text: string; tag: string; icon: TipIcon }[] = [
+  { title: 'Boost your iron, the Naija way', text: 'Add ugu (fluted pumpkin), spinach (efo tete), beans and liver to your meals this week. Pair them with oranges or tomatoes to help your body absorb iron.', tag: 'Nutrition', icon: 'bowl' },
+  { title: 'Keep a bottle of water close', text: 'Lagos heat makes you lose water fast. Sip through the day and aim for 8 – 10 cups — pale yellow urine is a good sign.', tag: 'Hydration', icon: 'drop' },
+  { title: 'Protect yourself from malaria', text: 'Sleep under a treated net every night and ask about your IPTp doses at each antenatal visit. Fever needs a test the same day.', tag: 'Prevention', icon: 'shield' },
+  { title: 'A gentle walk counts', text: 'Twenty minutes of walking most days eases back pain, lifts your mood and helps you sleep better.', tag: 'Movement', icon: 'walk' },
+  { title: 'Rest is productive too', text: 'Put your feet up for a few minutes after lunch. Lying on your left side helps blood flow to your baby.', tag: 'Rest', icon: 'moon' },
+  { title: 'Calcium for strong bones', text: 'Milk, yoghurt, crayfish and small fish eaten with their bones help build your baby’s bones and protect yours.', tag: 'Nutrition', icon: 'bowl' },
+  { title: 'Take your tablets with water', text: 'Iron and folic acid work best with water or orange juice — tea and coffee block iron absorption.', tag: 'Medication', icon: 'pill' },
+]
 
 export interface ChecklistItem { id: string; title: string; text: string }
 
 export const CHECKLISTS: Record<Trimester, ChecklistItem[]> = {
   1: [
     { id: 't1-booking', title: 'Book your first antenatal visit', text: 'Aim to be seen before 12 weeks.' },
-    { id: 't1-folic', title: 'Start folic acid and iron', text: 'As prescribed by your clinic — every day.' },
+    { id: 't1-folic', title: 'Take daily folic acid', text: 'As prescribed by your clinic — every day.' },
     { id: 't1-tests', title: 'Do your booking blood tests', text: 'HIV, hepatitis B, blood group, genotype and haemoglobin.' },
     { id: 't1-net', title: 'Get an insecticide-treated net', text: 'Many antenatal clinics give them free.' },
+    { id: 't1-share', title: 'Tell someone you trust', text: 'Support makes the early weeks easier.' },
   ],
   2: [
-    { id: 't2-scan', title: 'Book your 20-week anatomy scan', text: 'Ask your clinic where they recommend.' },
-    { id: 't2-pillow', title: 'Try a pregnancy pillow', text: 'Side-sleeping gets comfier with a little support.' },
-    { id: 't2-iron', title: 'Add iron-rich meals', text: 'Beans, ugu, liver and lean meat three times this week.' },
-    { id: 't2-td', title: 'Ask about your Td vaccine', text: 'Tetanus-diphtheria protects you and your newborn.' },
+    { id: 't2-gtt', title: 'Book glucose tolerance test', text: 'Usually between 24 and 28 weeks.' },
+    { id: 't2-iron', title: 'Take daily iron and folic acid', text: 'With water or orange juice.' },
+    { id: 't2-iptp', title: 'Ask about IPTp malaria dose at ANC', text: 'Given at antenatal visits from the second trimester.' },
+    { id: 't2-kicks', title: 'Start a kick-count habit', text: 'Learn your baby’s pattern from now.' },
+    { id: 't2-save', title: 'Begin saving for hospital delivery costs', text: 'A little each week adds up.' },
   ],
   3: [
     { id: 't3-bag', title: 'Pack your hospital bag', text: 'Include your antenatal card and baby’s first clothes.' },
-    { id: 't3-plan', title: 'Make a birth and transport plan', text: 'Who drives? Which hospital? Keep money aside for emergencies.' },
-    { id: 't3-kicks', title: 'Learn your baby’s movement pattern', text: 'Use the kick counter daily from 28 weeks.' },
+    { id: 't3-plan', title: 'Make a birth and transport plan', text: 'Who drives? Which hospital? Keep money aside.' },
+    { id: 't3-kicks', title: 'Count kicks every day', text: 'Act the same day if movements change.' },
     { id: 't3-blood', title: 'Line up a blood donor', text: 'Many hospitals ask families to identify a donor in advance.' },
+    { id: 't3-feeding', title: 'Learn about breastfeeding', text: 'Ask your midwife about the first hour after birth.' },
   ],
 }
 
@@ -179,7 +204,8 @@ export const IMMUNISATION_SCHEDULE: VaccineVisit[] = [
 /* Articles                                                            */
 /* ------------------------------------------------------------------ */
 
-export type ArticleTag = 'Nutrition' | 'Exercise' | 'Sleep' | 'Mental health' | 'Warning signs' | 'Newborn'
+export type ArticleTag = 'Pregnancy' | 'Nutrition' | 'Labour & birth' | 'Newborn care' | 'Mental wellbeing'
+export type ArticleImage = 'food' | 'movements' | 'checklist' | 'feeding'
 
 export interface Article {
   id: string
@@ -189,15 +215,16 @@ export interface Article {
   summary: string
   trimesters: Trimester[]
   body: string[]
-  /** Palette for the generated cover. */
-  cover: [string, string]
+  image: ArticleImage
+  /** Source line, e.g. "NHS · Healthy eating in pregnancy" */
+  source: string
 }
 
 export const ARTICLES: Article[] = [
   {
-    id: 'nourishing', title: 'Nourishing you. Nurturing your little one.', tag: 'Nutrition', minutes: 6, trimesters: [1, 2, 3],
-    cover: ['#F3D9C6', '#E8B4A0'],
-    summary: 'Food is a language of care. Gentle, satisfying meals that look after both of you — no fuss, no guilt.',
+    id: 'nourishing', title: 'Nourishing you.\nNurturing your little one.', tag: 'Nutrition', minutes: 5, trimesters: [1, 2, 3],
+    image: 'food', source: 'NHS · Healthy eating in pregnancy',
+    summary: 'Simple ways to build balanced meals and support your energy through the second trimester.',
     body: [
       'You do not need special or expensive food to have a healthy pregnancy. Familiar Nigerian meals already carry most of what you and your baby need — the trick is variety and balance.',
       'Aim for a plate that is half vegetables (ugu, efo, okra, garden egg, carrots), a quarter protein (beans, fish, eggs, chicken, moi moi) and a quarter starch (rice, yam, plantain, whole-grain bread, garri in moderation).',
@@ -209,7 +236,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'nutrients', title: "A belly's best nutrients", tag: 'Nutrition', minutes: 4, trimesters: [1, 2],
-    cover: ['#E6EED7', '#B9CF95'],
+    image: 'food', source: 'NHS · Vitamins and nutrition',
     summary: 'Iron, folate, calcium — the quiet heroes of every trimester.',
     body: [
       'Folic acid (folate) protects against problems with the baby’s brain and spine. It matters most in the first 12 weeks — take it every day as your clinic advises.',
@@ -220,7 +247,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'meal-checklist', title: 'Your trimester-wise meal checklist', tag: 'Nutrition', minutes: 5, trimesters: [1, 2, 3],
-    cover: ['#FBE3D3', '#F2B999'],
+    image: 'food', source: 'WHO · Healthy diet',
     summary: 'Simple, nourishing plates you can plan a week at a time.',
     body: [
       'First trimester: if nausea is strong, focus on what stays down. Dry crackers, pap (ogi) with milk, boiled yam, bananas and ginger tea are gentle starts.',
@@ -231,7 +258,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'eating-for-two', title: 'Eating for two, the right way', tag: 'Nutrition', minutes: 3, trimesters: [2, 3],
-    cover: ['#F5E1E9', '#E7AFC4'],
+    image: 'food', source: 'NHS · Eating well',
     summary: 'What “eating for two” really means — and what it doesn’t.',
     body: [
       'You do not need to eat double. In the first trimester you need no extra food at all. In the second, about one extra small meal a day; in the third, a little more.',
@@ -240,8 +267,8 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'walking', title: 'Gentle movement for every trimester', tag: 'Exercise', minutes: 4, trimesters: [1, 2, 3],
-    cover: ['#DDEBF0', '#9EC5D3'],
+    id: 'walking', title: 'Gentle movement for every trimester', tag: 'Pregnancy', minutes: 4, trimesters: [1, 2, 3],
+    image: 'movements', source: 'WHO · Physical activity in pregnancy',
     summary: 'Walking, stretching and breathing that keep aches away.',
     body: [
       'WHO recommends at least 150 minutes of moderate activity per week in pregnancy — that is just over 20 minutes a day. A brisk walk counts.',
@@ -251,8 +278,8 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'sleep', title: 'Sleeping well with a growing bump', tag: 'Sleep', minutes: 4, trimesters: [2, 3],
-    cover: ['#E3E0F3', '#B3ACDD'],
+    id: 'sleep', title: 'Sleeping well with a growing bump', tag: 'Pregnancy', minutes: 4, trimesters: [2, 3],
+    image: 'movements', source: 'NHS · Sleeping position',
     summary: 'Side-sleeping, pillows and calm evenings for better rest.',
     body: [
       'From about 28 weeks, going to sleep on your side (either side) is safer than on your back, which can reduce blood flow to your baby.',
@@ -262,8 +289,8 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'feelings', title: 'Your feelings matter too', tag: 'Mental health', minutes: 5, trimesters: [1, 2, 3],
-    cover: ['#FCE7D6', '#F4C29A'],
+    id: 'feelings', title: 'Your feelings matter too', tag: 'Mental wellbeing', minutes: 5, trimesters: [1, 2, 3],
+    image: 'checklist', source: 'NHS · Mental health in pregnancy',
     summary: 'Worry, joy and everything in between — and when to ask for help.',
     body: [
       'It is normal to feel excited one day and anxious the next. Pregnancy changes your hormones, your body and your plans.',
@@ -273,8 +300,8 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'danger-signs', title: 'Danger signs every mother should know', tag: 'Warning signs', minutes: 4, trimesters: [1, 2, 3],
-    cover: ['#FBDADA', '#EE9C9C'],
+    id: 'danger-signs', title: 'Danger signs every mother should know', tag: 'Labour & birth', minutes: 4, trimesters: [1, 2, 3],
+    image: 'checklist', source: 'WHO · Antenatal care',
     summary: 'Seven signs that mean: go to hospital today, not tomorrow.',
     body: [
       'Go to hospital immediately if you have: vaginal bleeding; a severe headache with blurred vision; fits or fainting; fever of 38 °C or above; severe belly pain; fluid leaking from the vagina; or difficulty breathing.',
@@ -284,9 +311,9 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'kicks', title: 'Counting your baby’s movements', tag: 'Warning signs', minutes: 3, trimesters: [3],
-    cover: ['#F5E1E9', '#D6226C'],
-    summary: 'Why a change in movement matters, and how to use the kick counter.',
+    id: 'kicks', title: 'A baby’s movements', tag: 'Pregnancy', minutes: 3, trimesters: [2, 3],
+    image: 'movements', source: 'NHS · Your baby\'s movements',
+    summary: 'Get to know your baby’s own pattern and when to contact your maternity team.',
     body: [
       'Every baby has their own pattern. From 28 weeks, get to know it — when they are usually active and how strong the movements feel.',
       'To count: lie on your left side at a time baby is usually active and count every kick, roll or flutter. Most babies make 10 movements within 2 hours, often much sooner.',
@@ -295,8 +322,8 @@ export const ARTICLES: Article[] = [
     ],
   },
   {
-    id: 'newborn-vaccines', title: 'Your newborn’s first vaccines', tag: 'Newborn', minutes: 4, trimesters: [3],
-    cover: ['#DDEFE6', '#94CDB0'],
+    id: 'newborn-vaccines', title: 'Your newborn’s first vaccines', tag: 'Newborn care', minutes: 4, trimesters: [3],
+    image: 'feeding', source: 'NPHCDA · Routine immunisation',
     summary: 'What happens at birth, 6, 10 and 14 weeks — and why each visit counts.',
     body: [
       'Nigeria’s routine immunisation programme gives your baby free vaccines at government health facilities.',
@@ -305,7 +332,37 @@ export const ARTICLES: Article[] = [
       'Mild fever or fussiness after vaccines is common. A high fever, fits or unusual crying for hours means you should return to the clinic.',
     ],
   },
+  {
+    id: 'antenatal-checklist', title: 'Your antenatal visit checklist', tag: 'Labour & birth', minutes: 4, trimesters: [1, 2, 3],
+    image: 'checklist', source: 'WHO · Antenatal care',
+    summary: 'Make room for your questions and know what to take to your next appointment.',
+    body: [
+      'Every antenatal visit is a chance to check on you and your baby — and to ask the questions on your mind. A little preparation helps you get the most from it.',
+      'Bring: your antenatal card, previous scan and lab reports, your medication or iron tablets, and a list of symptoms you have logged since your last visit (Natal Diary keeps them for you).',
+      'Expect: your blood pressure and weight to be checked, a urine test, your bump measured, and your baby’s heartbeat listened to. Some visits include blood tests or a scan.',
+      'Ask about: your IPTp anti-malaria doses, your tetanus-diphtheria (Td) vaccine, and anything that worries you — no question is too small.',
+      'Before you leave, confirm the date of your next visit and add it to your appointments.',
+    ],
+  },
+  {
+    id: 'feeding-cues', title: 'Knowing feeding cues', tag: 'Newborn care', minutes: 4, trimesters: [2, 3],
+    image: 'feeding', source: 'NHS · Feeding your newborn',
+    summary: 'Early signs your newborn may be hungry, and finding support with feeding.',
+    body: [
+      'Babies show they are hungry long before they cry. Watching for early cues makes feeding calmer for both of you.',
+      'Early cues: stirring, opening the mouth, turning the head and rooting, sucking on hands or fingers.',
+      'Later cues: fussing, more movement, and finally crying — try to calm your baby before offering the breast.',
+      'WHO recommends starting breastfeeding within the first hour after birth and breastfeeding exclusively for six months.',
+      'If feeding hurts or your baby is not gaining weight, ask your midwife or a breastfeeding counsellor for help early.',
+    ],
+  },
 ]
+
+/** Order of the "For you" tab (Figma: featured nutrition, then movements, checklist, feeding). */
+export const FOR_YOU_ORDER = ['nourishing', 'kicks', 'antenatal-checklist', 'feeding-cues']
+
+/** Dashboard "Possible symptoms this trimester" order. */
+export const DASHBOARD_SYMPTOMS = ['back', 'cramps', 'heartburn', 'swelling', 'nausea', 'fatigue', 'breast', 'constipation', 'sleep', 'braxton', 'stretch']
 
 export function articleById(id: string) {
   return ARTICLES.find((a) => a.id === id)

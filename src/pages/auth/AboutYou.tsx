@@ -1,101 +1,76 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { IconChevronR } from '../../components/icons'
 import { FormError } from '../../components/ui'
-import { useUser, useStore } from '../../lib/store'
+import { AuthHeading, COUNTRIES, Field, Input, NIGERIAN_CITIES, PrimaryButton, StepBar } from '../../components/auth'
+import { splitName, useStore, useUser } from '../../lib/store'
 import { daysBetween, today } from '../../lib/date'
-
-export const BLOOD_GROUPS = ['O+', 'O−', 'A+', 'A−', 'B+', 'B−', 'AB+', 'AB−', 'Not sure']
-export const GENOTYPES = ['AA', 'AS', 'AC', 'SS', 'SC', 'Not sure']
 
 export default function AboutYou() {
   const { account, data, update } = useUser()
-  const { signOut } = useStore()
+  const { updateAccount } = useStore()
   const navigate = useNavigate()
   const p = data.profile
+  const [f0, l0] = splitName(account.name)
 
+  const [first, setFirst] = useState(f0)
+  const [last, setLast] = useState(l0)
   const [dob, setDob] = useState(p.dob ?? '')
-  const [blood, setBlood] = useState(p.bloodGroup ?? 'Not sure')
-  const [genotype, setGenotype] = useState(p.genotype ?? 'Not sure')
-  const [location, setLocation] = useState(p.location ?? '')
-  const [height, setHeight] = useState(p.heightCm?.toString() ?? '')
-  const [weight, setWeight] = useState(p.prePregnancyWeightKg?.toString() ?? '')
+  const [phone, setPhone] = useState(p.phone ?? '')
+  const [country, setCountry] = useState(p.country ?? 'Nigeria')
+  const [city, setCity] = useState(p.city ?? 'Lagos')
   const [error, setError] = useState('')
 
   function onSubmit(e: FormEvent) {
     e.preventDefault()
-    const h = height ? Number(height) : undefined
-    const w = weight ? Number(weight) : undefined
+    if (!first.trim() || !last.trim()) return setError('Please add your first and last name.')
     if (dob) {
       const age = daysBetween(dob, today()) / 365.25
       if (age < 12 || age > 60) return setError('Please check your date of birth.')
     }
-    if (h !== undefined && (h < 120 || h > 220)) return setError('Height should be in centimetres, between 120 and 220.')
-    if (w !== undefined && (w < 30 || w > 250)) return setError('Weight should be in kilograms, between 30 and 250.')
+    if (phone && !/^\+?[\d\s()-]{7,}$/.test(phone)) return setError('That phone number doesn’t look quite right.')
+    updateAccount({ name: `${first.trim()} ${last.trim()}` })
     update((d) => ({
       ...d,
-      profile: { ...d.profile, dob: dob || undefined, bloodGroup: blood, genotype, location: location.trim() || undefined, heightCm: h, prePregnancyWeightKg: w },
+      profile: { ...d.profile, dob: dob || undefined, phone: phone.trim() || undefined, country, city: city.trim() || undefined },
     }))
     navigate('/auth/about-baby')
   }
 
   return (
-    <div>
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-widest text-brand">Step 1 of 2</p>
-      <h1 className="mb-2 font-serif text-[32px] italic leading-tight text-ink">
-        First, a little about you.
-      </h1>
-      <p className="mb-8 text-[13px] leading-relaxed text-muted">
-        This helps us tailor guidance, reminders and weight estimates just for you. Everything is optional.
-      </p>
+    <form className="flex flex-col gap-[22px]" onSubmit={onSubmit} noValidate>
+      <StepBar step={1} />
+      <AuthHeading size={32} title="First, a little about you." sub="Help us make your experience feel more personal." />
 
-      <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="label" htmlFor="dob">Date of birth</label>
-            <input id="dob" type="date" max={today()} className="input" value={dob} onChange={(e) => setDob(e.target.value)} />
-          </div>
-          <div>
-            <label className="label" htmlFor="blood">Blood group</label>
-            <select id="blood" className="input" value={blood} onChange={(e) => setBlood(e.target.value)}>
-              {BLOOD_GROUPS.map((b) => <option key={b}>{b}</option>)}
+      <div className="flex gap-[18px]">
+        <Field label="First name"><Input autoComplete="given-name" value={first} onChange={(e) => setFirst(e.target.value)} /></Field>
+        <Field label="Last name"><Input autoComplete="family-name" value={last} onChange={(e) => setLast(e.target.value)} /></Field>
+      </div>
+      <Field label="Date of birth">
+        <Input type="date" max={today()} value={dob} onChange={(e) => setDob(e.target.value)} />
+      </Field>
+      <Field label="Phone number (optional)">
+        <Input type="tel" autoComplete="tel" placeholder="+234  801 234 5678" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      </Field>
+      <div className="flex gap-[18px]">
+        <Field label="Country">
+          <select className="auth-input" value={country} onChange={(e) => { setCountry(e.target.value); if (e.target.value !== 'Nigeria') setCity('') }}>
+            {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="City">
+          {country === 'Nigeria' ? (
+            <select className="auth-input" value={city} onChange={(e) => setCity(e.target.value)}>
+              {NIGERIAN_CITIES.map((c) => <option key={c}>{c}</option>)}
             </select>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="label" htmlFor="genotype">Genotype</label>
-            <select id="genotype" className="input" value={genotype} onChange={(e) => setGenotype(e.target.value)}>
-              {GENOTYPES.map((g) => <option key={g}>{g}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="location">Location</label>
-            <input id="location" className="input" placeholder="Garki, Abuja" value={location} onChange={(e) => setLocation(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="label" htmlFor="height">Height (cm)</label>
-            <input id="height" type="number" inputMode="decimal" className="input" placeholder="165" value={height} onChange={(e) => setHeight(e.target.value)} />
-          </div>
-          <div>
-            <label className="label" htmlFor="weight">Pre-pregnancy weight (kg)</label>
-            <input id="weight" type="number" inputMode="decimal" className="input" placeholder="62" value={weight} onChange={(e) => setWeight(e.target.value)} />
-          </div>
-        </div>
+          ) : (
+            <Input value={city} placeholder="Your city" onChange={(e) => setCity(e.target.value)} />
+          )}
+        </Field>
+      </div>
 
-        <FormError>{error}</FormError>
-
-        <div className="flex items-center gap-3 pt-2">
-          <button type="button" onClick={() => { signOut(); navigate('/auth/signin') }} className="btn-ghost !px-5">
-            Not {account.name.split(' ')[0]}?
-          </button>
-          <button type="submit" className="btn-primary flex-1">
-            Continue <IconChevronR width={14} height={14} />
-          </button>
-        </div>
-      </form>
-    </div>
+      <p className="auth-note">Your information is private and used to personalise your care.</p>
+      <FormError>{error}</FormError>
+      <PrimaryButton>Continue</PrimaryButton>
+    </form>
   )
 }

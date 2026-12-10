@@ -1,46 +1,33 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card, Chip, Disclaimer, Empty, Modal } from '../../components/ui'
-import { IconChevronR, IconBookmark } from '../../components/icons'
+import { ArrowRight, ArrowUpRight, Bookmark } from 'lucide-react'
+import { Disclaimer, Empty, Modal } from '../../components/ui'
+import { PageHeader } from '../../components/shell'
 import { useUser } from '../../lib/store'
 import { usePregnancy } from '../../lib/hooks'
-import { ARTICLES, articleById, type Article, type ArticleTag } from '../../lib/content'
+import { ARTICLES, FOR_YOU_ORDER, articleById, type Article, type ArticleImage, type ArticleTag } from '../../lib/content'
+import food from '../../assets/article-food.jpg'
+import movements from '../../assets/article-movements.jpg'
+import checklist from '../../assets/article-checklist.jpg'
+import feeding from '../../assets/article-feeding.jpg'
 
-const FILTERS: ('Featured' | 'Saved' | ArticleTag)[] = ['Featured', 'Nutrition', 'Exercise', 'Sleep', 'Mental health', 'Warning signs', 'Newborn', 'Saved']
+const IMAGES: Record<ArticleImage, string> = { food, movements, checklist, feeding }
+const CATEGORIES: ('For you' | ArticleTag)[] = ['For you', 'Pregnancy', 'Nutrition', 'Labour & birth', 'Newborn care', 'Mental wellbeing']
 
-function Cover({ article, className = '' }: { article: Article; className?: string }) {
-  const [a, b] = article.cover
+function ArticleCard({ a, onOpen }: { a: Article; onOpen: () => void }) {
   return (
-    <div className={`relative flex items-center justify-center overflow-hidden ${className}`} style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} aria-hidden>
-      <svg viewBox="0 0 100 100" className="h-3/4 w-3/4">
-        {article.tag === 'Nutrition' && (<>
-          <circle cx="50" cy="52" r="30" fill="#fff" />
-          <circle cx="50" cy="52" r="23" fill="#7FA35C" />
-          <circle cx="44" cy="48" r="6" fill="#5E8242" />
-          <circle cx="56" cy="56" r="5" fill="#E8A33D" />
-          <circle cx="52" cy="45" r="4" fill="#C94F4F" />
-        </>)}
-        {article.tag === 'Exercise' && (<>
-          <circle cx="50" cy="26" r="8" fill="#fff" />
-          <path d="M50 36v24M50 44l-14 8M50 44l14 -6M50 60l-10 18M50 60l12 16" stroke="#fff" strokeWidth="6" strokeLinecap="round" fill="none" />
-        </>)}
-        {article.tag === 'Sleep' && (<>
-          <path d="M62 24a28 28 0 1 0 14 40 22 22 0 1 1-14-40z" fill="#fff" />
-          <circle cx="30" cy="30" r="2.5" fill="#fff" /><circle cx="24" cy="48" r="1.8" fill="#fff" />
-        </>)}
-        {article.tag === 'Mental health' && (
-          <path d="M50 78S20 60 20 40a14 14 0 0 1 30-6 14 14 0 0 1 30 6c0 20-30 38-30 38z" fill="#fff" />
-        )}
-        {article.tag === 'Warning signs' && (<>
-          <path d="M50 18 84 78H16z" fill="#fff" />
-          <path d="M50 40v18M50 66v1" stroke={b} strokeWidth="7" strokeLinecap="round" />
-        </>)}
-        {article.tag === 'Newborn' && (<>
-          <circle cx="50" cy="40" r="16" fill="#fff" />
-          <path d="M26 80c0-14 10-22 24-22s24 8 24 22z" fill="#fff" />
-        </>)}
-      </svg>
-    </div>
+    <button type="button" onClick={onOpen} className="flex flex-col gap-4 rounded-[18px] bg-white px-6 py-3.5 text-left transition hover:shadow-md">
+      <span className="flex flex-col gap-[11px]">
+        <span className="text-[10px] font-semibold uppercase leading-[1.45] text-[#B72B61]">{a.tag}</span>
+        <span className="font-serif text-[22px] leading-[1.45] text-ink">{a.title.replace('\n', ' ')}</span>
+        <span className="text-[13px] leading-[1.45] text-muted">{a.summary}</span>
+        <img src={IMAGES[a.image]} alt="" loading="lazy" className="aspect-[3/2] w-full rounded-[18px] object-cover" />
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="flex-1 text-[10px] leading-[1.45] text-[#99818D]">{a.source}</span>
+        <span className="flex items-center gap-1 text-[12px] text-brand-deep">Read <ArrowUpRight size={12} /></span>
+      </span>
+    </button>
   )
 }
 
@@ -48,102 +35,95 @@ export default function Articles() {
   const { data, update } = useUser()
   const g = usePregnancy()
   const [params, setParams] = useSearchParams()
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('Featured')
+  const [cat, setCat] = useState<(typeof CATEGORIES)[number]>('For you')
+  const [all, setAll] = useState(false)
 
   const open = params.get('a') ? articleById(params.get('a')!) : undefined
-  const saved = new Set(data.savedArticles)
+  const openArticle = (id: string) => setParams({ a: id })
+  const saved = data.savedArticles.includes(open?.id ?? '')
   const toggleSave = (id: string) =>
     update((d) => ({ ...d, savedArticles: d.savedArticles.includes(id) ? d.savedArticles.filter((x) => x !== id) : [...d.savedArticles, id] }))
 
-  const forNow = useMemo(() => ARTICLES.filter((a) => a.trimesters.includes(g.trimester)), [g.trimester])
-  const featured = forNow[0] ?? ARTICLES[0]
-  const list = filter === 'Featured' ? forNow.filter((a) => a.id !== featured.id)
-    : filter === 'Saved' ? ARTICLES.filter((a) => saved.has(a.id))
-    : ARTICLES.filter((a) => a.tag === filter)
+  const pool = useMemo(
+    () => {
+      if (cat !== 'For you') return ARTICLES.filter((a) => a.tag === cat)
+      const rank = (id: string) => { const i = FOR_YOU_ORDER.indexOf(id); return i < 0 ? 99 : i }
+      return ARTICLES.filter((a) => a.trimesters.includes(g.trimester)).sort((a, b) => rank(a.id) - rank(b.id))
+    },
+    [cat, g.trimester],
+  )
+  const featured = pool[0]
+  const rest = all ? ARTICLES.filter((a) => a.id !== featured?.id) : pool.slice(1, 4)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <Chip key={f} tone={filter === f ? 'solid' : 'soft'} onClick={() => setFilter(f)}>
-            {f}{f === 'Saved' && saved.size ? ` (${saved.size})` : ''}
-          </Chip>
-        ))}
-      </div>
+    <>
+      <PageHeader title="Articles" subtitle="Reliable information for every chapter of motherhood." search={{ placeholder: 'Search Health Articles', scope: 'articles' }} />
 
-      {filter === 'Featured' && (
-        <section className="card flex flex-col overflow-hidden !p-0 sm:flex-row">
-          <Cover article={featured} className="h-52 w-full sm:h-auto sm:w-64" />
-          <div className="flex-1 p-6">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-brand">{featured.tag} · {featured.minutes} min read · picked for trimester {g.trimester}</p>
-            <h2 className="mb-2 font-serif text-[24px] italic leading-snug text-ink">{featured.title}</h2>
-            <p className="mb-4 max-w-lg text-[12.5px] leading-relaxed text-muted">{featured.summary}</p>
-            <div className="flex items-center gap-5">
-              <button type="button" onClick={() => setParams({ a: featured.id })} className="btn-primary !py-2.5 text-xs">Read article</button>
-              <button type="button" onClick={() => toggleSave(featured.id)} className="flex items-center gap-1 text-[11px] font-semibold text-brand-deep hover:underline">
-                <IconBookmark width={12} height={12} fill={saved.has(featured.id) ? 'currentColor' : 'none'} />
-                {saved.has(featured.id) ? 'Saved' : 'Save for later'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <div>
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-serif text-[18px] italic text-ink">
-            {filter === 'Featured' ? 'Explore Health Articles' : filter === 'Saved' ? 'Saved for later' : filter}
-          </h3>
-          {filter !== 'Featured' && (
-            <button type="button" onClick={() => setFilter('Featured')} className="text-[11px] font-semibold text-brand hover:underline">Back to featured</button>
-          )}
+      <section className="mt-6 flex flex-col gap-6">
+        <div className="flex flex-wrap gap-2.5">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={cat === c}
+              onClick={() => { setCat(c); setAll(false) }}
+              className={`h-[37px] rounded-[10px] px-3.5 text-[12px] transition ${cat === c ? 'bg-brand text-white' : 'bg-white text-muted hover:text-brand'}`}
+            >
+              {c}
+            </button>
+          ))}
         </div>
-        {list.length === 0 ? (
-          <Empty>{filter === 'Saved' ? 'Tap “Save for later” on any article to keep it here.' : 'No articles here yet.'}</Empty>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {list.map((a) => (
-              <Card key={a.id} className="flex flex-col overflow-hidden !p-0">
-                <button type="button" onClick={() => setParams({ a: a.id })} aria-label={`Read ${a.title}`}>
-                  <Cover article={a} className="h-36 w-full" />
-                </button>
-                <div className="flex flex-1 flex-col p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="chip">{a.tag}</span>
-                    <button type="button" aria-label={saved.has(a.id) ? 'Remove from saved' : 'Save for later'} onClick={() => toggleSave(a.id)} className="text-brand">
-                      <IconBookmark width={15} height={15} fill={saved.has(a.id) ? 'currentColor' : 'none'} />
-                    </button>
-                  </div>
-                  <p className="mb-1 mt-2.5 text-[13.5px] font-semibold leading-snug text-ink">{a.title}</p>
-                  <p className="mb-3 text-[11px] leading-relaxed text-muted">{a.summary}</p>
-                  <button type="button" onClick={() => setParams({ a: a.id })} className="mt-auto flex items-center gap-1 text-[11px] font-semibold text-brand hover:underline">
-                    Read more · {a.minutes} min <IconChevronR width={12} height={12} />
-                  </button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <Modal open={!!open} title={open?.title ?? ''} onClose={() => { params.delete('a'); setParams(params, { replace: true }) }} wide>
+        {featured ? (
+          <button type="button" onClick={() => openArticle(featured.id)} className="flex flex-col items-center gap-7 rounded-[20px] bg-white p-5 text-left transition hover:shadow-md md:flex-row">
+            <img src={IMAGES[featured.image]} alt="" className="h-[226px] w-full shrink-0 rounded-[14px] object-cover md:w-[410px]" />
+            <span className="flex flex-1 flex-col gap-3">
+              <span className="text-[10px] font-semibold uppercase leading-[1.45] text-[#B72B61]">Featured · {featured.tag}</span>
+              <span className="whitespace-pre-line font-serif text-[26px] leading-[1.45] text-ink lg:text-[28px]">{featured.title}</span>
+              <span className="text-[13px] leading-[1.45] text-muted">{featured.summary}</span>
+              <span className="text-[11px] leading-[1.45] text-[#99818D]">{featured.source}&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;{featured.minutes} min read</span>
+              <span className="flex items-center gap-1.5 text-[13px] font-medium text-brand-deep">Read article <ArrowRight size={13} /></span>
+            </span>
+          </button>
+        ) : (
+          <Empty>No articles in this category yet.</Empty>
+        )}
+
+        <div className="flex flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <h3 className="flex-1 font-serif text-[23px] leading-[1.45] text-ink">{all ? 'All health articles' : 'Explore Health Articles'}</h3>
+            <button type="button" onClick={() => setAll((v) => !v)} className="flex items-center gap-1 text-[12px] text-brand-deep hover:underline">
+              {all ? 'Show fewer' : 'Browse all'} <ArrowRight size={12} />
+            </button>
+          </div>
+          {rest.length === 0
+            ? <Empty>More articles for this chapter are on the way.</Empty>
+            : <div className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">{rest.map((a) => <ArticleCard key={a.id} a={a} onOpen={() => openArticle(a.id)} />)}</div>}
+        </div>
+
+        <div className="flex flex-col justify-between gap-2 rounded-xl bg-[#F0F3EE] px-5 py-[18px] text-[11px] leading-[1.45] sm:flex-row">
+          <span className="font-medium text-[#52634F]">Informed by trusted health sources</span>
+          <span className="text-[#6F7B6B]">NHS · WHO&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;Guidance supports, never replaces, your care team.</span>
+        </div>
+      </section>
+
+      <Modal open={!!open} title={open?.title.replace('\n', ' ') ?? ''} onClose={() => { params.delete('a'); setParams(params, { replace: true }) }} wide>
         {open && (
           <article>
-            <Cover article={open} className="-mx-6 mb-5 h-40" />
-            <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-brand">{open.tag} · {open.minutes} min read</p>
+            <img src={IMAGES[open.image]} alt="" className="mb-5 h-56 w-full rounded-[14px] object-cover" />
+            <p className="mb-4 text-[10px] font-semibold uppercase tracking-wide text-[#B72B61]">{open.tag} · {open.minutes} min read · {open.source}</p>
             <div className="space-y-3.5">
-              {open.body.map((p, i) => <p key={i} className="text-[13.5px] leading-relaxed text-ink/90">{p}</p>)}
+              {open.body.map((p, i) => <p key={i} className="text-[14px] leading-relaxed text-ink">{p}</p>)}
             </div>
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-blush pt-4">
+            <div className="mt-6 flex items-center justify-between gap-4 border-t border-edge pt-4">
               <Disclaimer className="max-w-sm" />
-              <button type="button" onClick={() => toggleSave(open.id)} className="btn-ghost shrink-0 !py-2 text-xs">
-                <IconBookmark width={13} height={13} fill={saved.has(open.id) ? 'currentColor' : 'none'} />
-                {saved.has(open.id) ? 'Saved' : 'Save'}
+              <button type="button" onClick={() => toggleSave(open.id)} className="app-btn-ghost !h-9 shrink-0">
+                <Bookmark size={13} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved' : 'Save for later'}
               </button>
             </div>
           </article>
         )}
       </Modal>
-    </div>
+    </>
   )
 }

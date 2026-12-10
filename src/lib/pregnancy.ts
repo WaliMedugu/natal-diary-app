@@ -33,7 +33,8 @@ export function eddFromLmp(lmp: string): string {
 }
 
 export function trimesterForWeek(week: number): 1 | 2 | 3 {
-  if (week < 14) return 1
+  // Figma: Trimester 1 = weeks 1–12, 2 = 13–27, 3 = 28–40
+  if (week < 13) return 1
   if (week < 28) return 2
   return 3
 }
@@ -102,7 +103,7 @@ export const WEEKS: WeekInfo[] = [
   W(21, 'a carrot', 26.7, 360, 'Movements are getting stronger and more regular.', 'Eyebrows and eyelids are fully formed.', 'Keep drinking plenty of clean water through the day.'),
   W(22, 'a large sweet potato', 27.8, 430, 'Baby looks like a tiny newborn now.', 'The sense of touch is developing — baby may stroke their face.', 'Mild swelling of feet by evening is common. Sudden swelling is not.'),
   W(23, 'a mango', 28.9, 501, 'Baby can feel you move and may respond to music.', 'Lungs are developing tiny air sacs.', 'Ask your clinic about tetanus-diphtheria (Td) vaccination.'),
-  W(24, 'an ear of maize', 30, 600, 'Baby’s face is almost fully formed.', 'Babies born from now have a chance of survival with special care.', 'Your clinic may check your blood sugar for gestational diabetes.'),
+  W(24, 'a corn cob (agbado)', 30, 600, 'Baby’s face is almost fully formed.', 'Babies born from now have a chance of survival with special care.', 'Your clinic may check your blood sugar for gestational diabetes.'),
   W(25, 'a cucumber', 34.6, 660, 'Baby is gaining weight and filling out.', 'Hands are fully developed and can grasp.', 'Back pain is common — wear flat, supportive shoes.'),
   W(26, 'a bunch of spring onions', 35.6, 760, 'Eyes are beginning to open.', 'Baby responds to voices and loud sounds.', 'Your next antenatal contact is due around now.'),
   W(27, 'a cauliflower', 36.6, 875, 'Baby is sleeping and waking on a regular pattern.', 'The brain is very active.', 'Last week of the second trimester — you are doing so well.'),
@@ -124,6 +125,17 @@ export const WEEKS: WeekInfo[] = [
 export function weekInfo(week: number): WeekInfo {
   const w = Math.min(40, Math.max(4, week))
   return WEEKS.find((x) => x.week === w)!
+}
+
+const SIZE_LABEL: Record<number, string> = {
+  22: 'Sweet potato-sized', 24: 'Corn-sized', 26: 'Spring onion-sized', 37: 'Ugu-sized', 4: 'Poppy seed-sized', 5: 'Sesame seed-sized', 8: 'Bean-sized', 13: 'Pea pod-sized',
+}
+
+/** "Corn-sized", "Pepper-sized" — the short label on My Journey. */
+export function sizeLabel(info: WeekInfo): string {
+  if (SIZE_LABEL[info.week]) return SIZE_LABEL[info.week]
+  const noun = info.size.replace(/\(.*\)/, '').trim().split(/\s+/).pop() ?? ''
+  return `${noun.charAt(0).toUpperCase()}${noun.slice(1)}-sized`
 }
 
 export function formatWeight(g: number): string {

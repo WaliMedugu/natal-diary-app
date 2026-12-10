@@ -35,14 +35,19 @@ export interface Account {
 
 export interface Profile {
   dob?: string
-  bloodGroup?: string
-  genotype?: string
-  location?: string
   phone?: string
+  country?: string
+  city?: string
+  /** 'yes' = first pregnancy */
+  firstPregnancy?: 'yes' | 'no'
+  /** Preferred hospital (Figma: "Preferred hospital (optional)") */
+  hospitalName?: string
+  /** Called by the "Call my hospital" button; falls back to 112. */
+  hospitalPhone?: string
+  // Kept for diaries created before the Figma rebuild.
+  location?: string
   heightCm?: number
   prePregnancyWeightKg?: number
-  hospitalName?: string
-  hospitalPhone?: string
 }
 
 export interface Pregnancy {
@@ -57,7 +62,7 @@ export interface SymptomLog {
   id: string
   symptomId?: string
   name: string
-  mood: Mood
+  mood?: Mood
   severity: number
   note?: string
   ts: number
@@ -71,6 +76,10 @@ export interface Appointment {
   location?: string
   who?: string
   notes?: string
+  /** ANC visit, Lab test, Ultrasound, Immunisation, Other */
+  type?: string
+  /** e.g. "1 day before" */
+  reminder?: string
   status: AppointmentStatus
   /** Epoch ms when we last nudged about it, so we don't nudge twice. */
   remindedAt?: number
@@ -88,8 +97,11 @@ export interface WeightLog {
   kg: number
 }
 
+export type ReminderDelivery = 'Push & email' | 'Push only' | 'Email only' | 'SMS'
+
 export interface Settings {
-  reminders: { hydration: boolean; medication: boolean; appointments: boolean; sleep: boolean }
+  reminders: { appointments: boolean; weekly: boolean; tips: boolean; email: boolean }
+  delivery: ReminderDelivery
   textSize: 1 | 2 | 3
   highContrast: boolean
   reduceMotion: boolean
@@ -109,6 +121,8 @@ export interface UserData {
   savedArticles: string[]
   kicks: KickSession[]
   weights: WeightLog[]
+  /** ISO day → cups of water drunk */
+  water: Record<string, number>
   /** vaccine id → ISO day given */
   vaccines: Record<string, string>
   settings: Settings
@@ -163,7 +177,8 @@ function newSalt() {
 /* ------------------------------------------------------------------ */
 
 export const DEFAULT_SETTINGS: Settings = {
-  reminders: { hydration: true, medication: true, appointments: true, sleep: false },
+  reminders: { appointments: true, weekly: true, tips: true, email: false },
+  delivery: 'Push & email',
   textSize: 2,
   highContrast: false,
   reduceMotion: false,
@@ -182,6 +197,7 @@ export function emptyData(): UserData {
     savedArticles: [],
     kicks: [],
     weights: [],
+    water: {},
     vaccines: {},
     settings: DEFAULT_SETTINGS,
     dismissed: [],
@@ -203,38 +219,42 @@ export function recommendedAppointments(edd: string, hospital?: string): Appoint
       location: hospital || 'My antenatal clinic',
       who: `Week ${v.week}`,
       notes: v.notes,
+      type: 'ANC visit',
+      reminder: '1 day before',
       status: 'Pending' as const,
     }))
 }
 
 function demoData(): UserData {
   const t = today()
-  const edd = addDays(t, 280 - 16 * 7 - 3) // 16 weeks + 3 days along
+  const edd = addDays(t, 280 - 24 * 7 - 2) // Week 24, Day 2 — matches the Figma screens
   const hour = 3_600_000
   const now = Date.now()
   return {
     ...emptyData(),
     onboarded: true,
     profile: {
-      dob: '1997-03-14', bloodGroup: 'O+', genotype: 'AA', location: 'Garki, Abuja',
-      phone: '+234 803 000 0000', heightCm: 165, prePregnancyWeightKg: 62,
-      hospitalName: 'Garki Hospital, Abuja', hospitalPhone: '112',
+      dob: '1996-05-14', phone: '+234 801 234 5678', country: 'Nigeria', city: 'Lagos',
+      firstPregnancy: 'yes', hospitalName: 'Lagos University Teaching Hospital', hospitalPhone: '112',
     },
-    pregnancy: { edd, babySex: 'girl' },
+    pregnancy: { edd, babySex: 'surprise' },
     symptoms: [
-      { id: uid(), symptomId: 'back', name: 'Back pain', mood: 'Okay', severity: 3, ts: now - 2 * hour },
-      { id: uid(), symptomId: 'fatigue', name: 'Fatigue', mood: 'Tired', severity: 5, note: 'Long day at work.', ts: now - 22 * hour },
-      { id: uid(), symptomId: 'heartburn', name: 'Heartburn', mood: 'Okay', severity: 3, ts: now - 30 * hour },
+      { id: uid(), symptomId: 'back', name: 'Back pain', severity: 6, ts: now - 2 * hour },
+      { id: uid(), symptomId: 'heartburn', name: 'Heartburn', severity: 3, ts: now - 26 * hour },
+      { id: uid(), symptomId: 'cramps', name: 'Leg cramps', severity: 3, ts: now - 4 * 24 * hour },
+      { id: uid(), symptomId: 'back', name: 'Back pain', severity: 3, ts: now - 5 * 24 * hour },
     ],
     appointments: [
-      { id: uid(), title: 'Prenatal physiotherapy', date: addDays(t, -2), time: '16:00', location: 'Wuse Physio Studio', who: 'Mrs. Bello', status: 'Completed' },
-      { id: uid(), title: 'Ultrasound & belly check', date: addDays(t, 2), time: '09:00', location: 'Garki Hospital', who: 'Dr. Amina Yusuf', status: 'Confirmed' },
-      { id: uid(), title: 'Blood sugar test', date: addDays(t, 4), time: '08:30', location: 'City Lab Centre, Wuse II', who: 'Lab team', status: 'Pending' },
-      { id: uid(), title: 'Growth scan', date: addDays(t, 11), time: '10:00', location: 'Radiology Partners, Maitama', who: 'Radiology', status: 'Confirmed' },
+      { id: uid(), title: 'Booking visit & blood tests', date: addDays(t, -77), time: '09:00', location: 'LUTH', type: 'ANC visit', status: 'Completed' },
+      { id: uid(), title: 'ANC check-up', date: addDays(t, -41), time: '09:00', location: 'LUTH', type: 'ANC visit', status: 'Completed' },
+      { id: uid(), title: 'Anatomy scan (20 weeks)', date: addDays(t, -28), time: '10:00', location: 'LUTH', type: 'Ultrasound', status: 'Completed' },
+      { id: uid(), title: 'Antenatal check-up', date: addDays(t, 3), time: '09:00', location: 'LUTH, Idi-Araba', who: 'Dr. F. Adeyemi', type: 'ANC visit', reminder: '1 day before', status: 'Confirmed' },
+      { id: uid(), title: 'Glucose tolerance test', date: addDays(t, 10), time: '08:00', location: 'LUTH Laboratory', who: 'Lab unit', notes: 'Fasting', type: 'Lab test', status: 'Confirmed' },
+      { id: uid(), title: 'Growth scan', date: addDays(t, 21), time: '11:00', location: 'Clina-Lancet, Ikeja', who: 'Sonographer', type: 'Ultrasound', status: 'Confirmed' },
+      { id: uid(), title: 'Tetanus–diphtheria (Td) booster', date: addDays(t, 31), time: '10:30', location: 'PHC Surulere', who: 'Nurse Bisi', type: 'Immunisation', reminder: '1 day before', status: 'Pending' },
     ],
-    checklist: { 't2-pillow': true, 't2-iron': true },
-    weights: [{ date: addDays(t, -7), kg: 65.6 }, { date: t, kg: 66.2 }],
-    savedArticles: ['nourishing'],
+    checklist: { 't2-gtt': true, 't2-iron': true },
+    water: { [t]: 5 },
   }
 }
 
@@ -252,6 +272,7 @@ interface StoreValue {
   startDemo: () => void
   signOut: () => void
   updateAccount: (patch: Partial<Pick<Account, 'name' | 'email'>>) => void
+  changePassword: (current: string, next: string) => Promise<void>
   deleteAccount: () => void
 }
 
@@ -336,6 +357,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const changePassword = useCallback(async (current: string, next: string) => {
+    const acc = account
+    if (!acc) throw new Error('Please sign in again.')
+    if (acc.hash && (await hashPassword(current, acc.salt)) !== acc.hash) throw new Error('Your current password is not right.')
+    const salt = newSalt()
+    const updated = { ...acc, salt, hash: await hashPassword(next, salt) }
+    write(K_ACCOUNTS, read<Account[]>(K_ACCOUNTS, []).map((a) => (a.id === updated.id ? updated : a)))
+    setState((s) => ({ ...s, account: updated }))
+  }, [account])
+
   const deleteAccount = useCallback(() => {
     setState((s) => {
       if (s.account) {
@@ -349,8 +380,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<StoreValue>(
-    () => ({ account, data, update, signUp, signIn, startDemo, signOut, updateAccount, deleteAccount }),
-    [account, data, update, signUp, signIn, startDemo, signOut, updateAccount, deleteAccount],
+    () => ({ account, data, update, signUp, signIn, startDemo, signOut, updateAccount, changePassword, deleteAccount }),
+    [account, data, update, signUp, signIn, startDemo, signOut, updateAccount, changePassword, deleteAccount],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
@@ -375,4 +406,9 @@ export function initials(name: string) {
 
 export function firstName(name: string) {
   return name.trim().split(/\s+/)[0] || 'mama'
+}
+
+export function splitName(name: string): [string, string] {
+  const parts = name.trim().split(/\s+/)
+  return [parts[0] ?? '', parts.slice(1).join(' ')]
 }

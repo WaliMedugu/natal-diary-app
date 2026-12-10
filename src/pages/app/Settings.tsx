@@ -1,108 +1,88 @@
-import { useState, type ReactNode, type SVGProps } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Card, FormError, Toggle } from '../../components/ui'
-import {
-  IconEdit, IconType, IconContrast, IconGlobe, IconBell, IconDrop, IconMoon, IconAlert, IconPill,
-} from '../../components/icons'
-import { useStore, useUser, type BabySex, type Settings as SettingsT } from '../../lib/store'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
+import { FormError, Modal, Toggle } from '../../components/ui'
+import { PageHeader } from '../../components/shell'
+import { COUNTRIES, NIGERIAN_CITIES } from '../../components/auth'
+import { splitName, useStore, useUser, type ReminderDelivery, type Settings as SettingsT } from '../../lib/store'
 import { usePregnancy } from '../../lib/hooks'
-import { validateEdd } from '../../lib/pregnancy'
-import { formatLong, today } from '../../lib/date'
-import { BLOOD_GROUPS, GENOTYPES } from '../auth/AboutYou'
+import { gestation, validateEdd } from '../../lib/pregnancy'
+import { today } from '../../lib/date'
 
-type IconT = (p: SVGProps<SVGSVGElement>) => ReactNode
-
-function Row({ label, value }: { label: string; value?: string }) {
+function Field({ label, children, className = '' }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-blush py-2.5 text-[13px] last:border-0">
-      <span className="text-muted">{label}</span>
-      <span className="text-right font-semibold text-ink">{value || '—'}</span>
-    </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="label">{label}</span>
+    <label className={`block min-w-0 flex-1 ${className}`}>
+      <span className="set-label">{label}</span>
       {children}
     </label>
   )
 }
 
-function SwitchRow({ Icon, title, text, on, onChange }: { Icon: IconT; title: string; text: string; on: boolean; onChange: (v: boolean) => void }) {
+function Panel({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between border-b border-blush py-3 last:border-0">
-      <div className="flex items-center gap-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blush text-brand">
-          <Icon width={14} height={14} />
-        </span>
-        <div className="leading-tight">
-          <p className="text-[13px] font-semibold text-ink">{title}</p>
-          <p className="text-[10.5px] text-muted">{text}</p>
-        </div>
+    <section className="flex flex-col gap-[18px] rounded-[18px] bg-white p-6">
+      <div className="flex flex-col gap-[3px]">
+        <h2 className="font-serif text-[22px] leading-[1.45] text-ink">{title}</h2>
+        {sub && <p className="text-[12px] leading-[1.45] text-[#99818D]">{sub}</p>}
       </div>
-      <Toggle on={on} onChange={onChange} label={title} />
-    </div>
+      {children}
+    </section>
   )
 }
 
-const SEX_LABEL: Record<BabySex, string> = { girl: "It's a girl", boy: "It's a boy", surprise: 'Surprise' }
+const REMINDERS: { key: keyof SettingsT['reminders']; title: string; text: string }[] = [
+  { key: 'appointments', title: 'Appointments', text: 'Stay on top of your care visits' },
+  { key: 'weekly', title: 'Weekly development', text: 'A new chapter, every week' },
+  { key: 'tips', title: 'Daily wellbeing tips', text: 'Small nudges for your wellbeing' },
+  { key: 'email', title: 'Email updates', text: 'Occasional notes in your inbox' },
+]
+const DELIVERY: ReminderDelivery[] = ['Push & email', 'Push only', 'Email only', 'SMS']
 
 export default function Settings() {
   const { account, data, update } = useUser()
-  const { updateAccount, deleteAccount, signOut } = useStore()
+  const { updateAccount, changePassword, deleteAccount, signOut } = useStore()
   const g = usePregnancy()
   const navigate = useNavigate()
   const p = data.profile
+  const [f0, l0] = splitName(account.name)
 
-  const [editingPersonal, setEditingPersonal] = useState(false)
-  const [editingPregnancy, setEditingPregnancy] = useState(false)
+  const initial = useMemo(() => ({
+    first: f0, last: l0, email: account.email, dob: p.dob ?? '', phone: p.phone ?? '',
+    country: p.country ?? 'Nigeria', city: p.city ?? '', edd: data.pregnancy.edd,
+    hospital: p.hospitalName ?? '', hospitalPhone: p.hospitalPhone ?? '',
+  }), [f0, l0, account.email, p, data.pregnancy.edd])
+
+  const [form, setForm] = useState(initial)
   const [error, setError] = useState('')
   const [flash, setFlash] = useState('')
-
-  const [form, setForm] = useState({
-    name: account.name, email: account.email, phone: p.phone ?? '', location: p.location ?? '', dob: p.dob ?? '',
-    bloodGroup: p.bloodGroup ?? 'Not sure', genotype: p.genotype ?? 'Not sure',
-    heightCm: p.heightCm?.toString() ?? '', pre: p.prePregnancyWeightKg?.toString() ?? '',
-    hospitalName: p.hospitalName ?? '', hospitalPhone: p.hospitalPhone ?? '',
-    edd: data.pregnancy.edd, babySex: data.pregnancy.babySex, babyName: data.pregnancy.babyName ?? '', birthDate: data.pregnancy.birthDate ?? '',
-  })
+  const [modal, setModal] = useState<'password' | 'privacy' | 'help' | null>(null)
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial)
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
-
-  const setSetting = <K extends keyof SettingsT>(k: K, v: SettingsT[K]) =>
-    update((d) => ({ ...d, settings: { ...d.settings, [k]: v } }))
-  const setReminder = (k: keyof SettingsT['reminders'], v: boolean) =>
-    update((d) => ({ ...d, settings: { ...d.settings, reminders: { ...d.settings.reminders, [k]: v } } }))
-
-  async function toggleAppointmentReminders(v: boolean) {
-    setReminder('appointments', v)
-    if (v && typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission()
-  }
+  const previewStage = !validateEdd(form.edd) ? gestation(form.edd) : g
 
   function save() {
     setError('')
-    if (form.name.trim().length < 2) return setError('Please enter your name.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError('Please enter a valid email.')
-    const eddProblem = form.birthDate ? null : validateEdd(form.edd)
-    if (eddProblem) return setError(eddProblem)
-    if (form.birthDate && form.birthDate > today()) return setError('The birth date can’t be in the future.')
-    updateAccount({ name: form.name.trim(), email: form.email })
+    if (!form.first.trim() || !form.last.trim()) return setError('Please add your first and last name.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError('Please enter a valid email address.')
+    const problem = data.pregnancy.birthDate ? null : validateEdd(form.edd)
+    if (problem) return setError(problem)
+    updateAccount({ name: `${form.first.trim()} ${form.last.trim()}`, email: form.email })
     update((d) => ({
       ...d,
       profile: {
         ...d.profile,
-        phone: form.phone.trim() || undefined, location: form.location.trim() || undefined, dob: form.dob || undefined,
-        bloodGroup: form.bloodGroup, genotype: form.genotype,
-        heightCm: Number(form.heightCm) || undefined, prePregnancyWeightKg: Number(form.pre) || undefined,
-        hospitalName: form.hospitalName.trim() || undefined, hospitalPhone: form.hospitalPhone.trim() || undefined,
+        dob: form.dob || undefined, phone: form.phone.trim() || undefined, country: form.country, city: form.city.trim() || undefined,
+        hospitalName: form.hospital.trim() || undefined, hospitalPhone: form.hospitalPhone.trim() || undefined,
       },
-      pregnancy: { ...d.pregnancy, edd: form.edd, babySex: form.babySex as BabySex, babyName: form.babyName.trim() || undefined, birthDate: form.birthDate || undefined },
+      pregnancy: { ...d.pregnancy, edd: form.edd },
     }))
-    setEditingPersonal(false)
-    setEditingPregnancy(false)
-    setFlash('Changes saved.')
+    setFlash('Your changes are saved.')
     window.setTimeout(() => setFlash(''), 2500)
+  }
+
+  async function setReminder(k: keyof SettingsT['reminders'], v: boolean) {
+    update((d) => ({ ...d, settings: { ...d.settings, reminders: { ...d.settings.reminders, [k]: v } } }))
+    if (k === 'appointments' && v && typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission()
   }
 
   function exportData() {
@@ -116,147 +96,172 @@ export default function Settings() {
   }
 
   function removeAccount() {
-    if (!window.confirm('Delete your diary from this device? This removes every log, appointment and setting and cannot be undone.')) return
+    if (!window.confirm('Delete your diary from this device? Every log, appointment and setting will be removed. This cannot be undone.')) return
     deleteAccount()
     navigate('/auth/signup', { replace: true })
   }
 
   const s = data.settings
-  const editBtn = (on: boolean, set: (v: boolean) => void) => (
-    <button type="button" aria-label={on ? 'Cancel editing' : 'Edit'} onClick={() => set(!on)} className={`text-muted hover:text-brand ${on ? 'text-brand' : ''}`}>
-      {on ? <span className="text-[11px] font-semibold">Cancel</span> : <IconEdit width={15} height={15} />}
-    </button>
-  )
+  const rows: { label: string; onClick: () => void }[] = [
+    { label: 'Change password', onClick: () => setModal('password') },
+    { label: 'Privacy & data permissions', onClick: () => setModal('privacy') },
+    { label: 'Download my data', onClick: exportData },
+    { label: 'Help & support', onClick: () => setModal('help') },
+    { label: 'Sign out', onClick: () => { signOut(); navigate('/auth/signin') } },
+  ]
 
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
-      <div className="space-y-5">
-        <Card title="Personal information" right={editBtn(editingPersonal, setEditingPersonal)}>
-          {editingPersonal ? (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2"><Field label="Full name"><input className="input" value={form.name} onChange={set('name')} /></Field></div>
-              <div className="col-span-2"><Field label="Email"><input type="email" className="input" value={form.email} onChange={set('email')} /></Field></div>
-              <Field label="Phone"><input type="tel" className="input" placeholder="+234…" value={form.phone} onChange={set('phone')} /></Field>
-              <Field label="Location"><input className="input" value={form.location} onChange={set('location')} /></Field>
-              <Field label="Date of birth"><input type="date" max={today()} className="input" value={form.dob} onChange={set('dob')} /></Field>
-              <Field label="Blood group"><select className="input" value={form.bloodGroup} onChange={set('bloodGroup')}>{BLOOD_GROUPS.map((b) => <option key={b}>{b}</option>)}</select></Field>
-              <Field label="Genotype"><select className="input" value={form.genotype} onChange={set('genotype')}>{GENOTYPES.map((b) => <option key={b}>{b}</option>)}</select></Field>
-              <Field label="Height (cm)"><input type="number" className="input" value={form.heightCm} onChange={set('heightCm')} /></Field>
-              <Field label="Pre-pregnancy weight (kg)"><input type="number" className="input" value={form.pre} onChange={set('pre')} /></Field>
-              <Field label="Clinic / hospital"><input className="input" value={form.hospitalName} onChange={set('hospitalName')} /></Field>
-              <div className="col-span-2"><Field label="Clinic phone (used by the emergency button)"><input type="tel" className="input" value={form.hospitalPhone} onChange={set('hospitalPhone')} /></Field></div>
-            </div>
-          ) : (
-            <>
-              <Row label="Full name" value={account.name} />
-              <Row label="Email" value={account.email} />
-              <Row label="Phone" value={p.phone} />
-              <Row label="Location" value={p.location} />
-              <Row label="Clinic" value={p.hospitalName ? `${p.hospitalName}${p.hospitalPhone ? ` · ${p.hospitalPhone}` : ''}` : undefined} />
-            </>
-          )}
-        </Card>
+    <>
+      <PageHeader title="Make yourself at home." subtitle="Your details, your preferences, your journey." bell={false} serifColor="#30262D" />
 
-        <Card title="Health reminders">
-          <SwitchRow Icon={IconDrop} title="Hydration" text="Water goal on today's activities" on={s.reminders.hydration} onChange={(v) => setReminder('hydration', v)} />
-          <SwitchRow Icon={IconPill} title="Medication" text="Prenatal vitamins at 8:00 AM" on={s.reminders.medication} onChange={(v) => setReminder('medication', v)} />
-          <SwitchRow Icon={IconBell} title="Appointments" text="24 hours before each visit" on={s.reminders.appointments} onChange={toggleAppointmentReminders} />
-          <SwitchRow Icon={IconMoon} title="Sleep" text="Wind-down reminder at 9:30 PM" on={s.reminders.sleep} onChange={(v) => setReminder('sleep', v)} />
-        </Card>
-
-        <Card title="Your pregnancy" right={editBtn(editingPregnancy, setEditingPregnancy)}>
-          {editingPregnancy ? (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Estimated due date"><input type="date" className="input" value={form.edd} onChange={set('edd')} /></Field>
-              <Field label="Baby's sex">
-                <select className="input" value={form.babySex} onChange={set('babySex')}>
-                  <option value="girl">It's a girl</option><option value="boy">It's a boy</option><option value="surprise">Surprise</option>
-                </select>
-              </Field>
-              <Field label="Baby's name (optional)"><input className="input" value={form.babyName} onChange={set('babyName')} /></Field>
-              <Field label="Birth date (once born)"><input type="date" max={today()} className="input" value={form.birthDate} onChange={set('birthDate')} /></Field>
-            </div>
-          ) : (
-            <>
-              <Row label="Estimated due date" value={formatLong(data.pregnancy.edd)} />
-              <Row label="Currently" value={data.pregnancy.birthDate ? `Born ${formatLong(data.pregnancy.birthDate)}` : `${g.week} weeks${g.day ? `, ${g.day} days` : ''} along`} />
-              <Row label="Baby's sex" value={SEX_LABEL[data.pregnancy.babySex]} />
-              <Row label="Blood group · genotype" value={`${p.bloodGroup ?? '—'} · ${p.genotype ?? '—'}`} />
-            </>
-          )}
-        </Card>
-      </div>
-
-      <div className="space-y-5">
-        <Card title="Quick navigation">
-          {[
-            ['Nausea & vomiting', 'vomiting'],
-            ['Bleeding & spotting', 'bleeding'],
-            ['Reduced fetal movement', 'reduced-movement'],
-            ['Severe headache', 'severe-headache'],
-            ['Fever or chills', 'fever'],
-          ].map(([t, id]) => (
-            <Link key={id} to={`/app/symptoms?s=${id}`} className="flex items-center justify-between border-b border-blush py-2.5 text-[13px] last:border-0 hover:text-brand">
-              <span className="flex items-center gap-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand/10 text-brand">
-                  <IconAlert width={13} height={13} />
-                </span>
-                <span className="font-medium text-ink">{t}</span>
-              </span>
-              <span className="text-muted">›</span>
-            </Link>
-          ))}
-        </Card>
-
-        <Card title="Accessibility">
-          <div className="border-b border-blush py-3">
-            <div className="mb-2 flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blush text-brand">
-                <IconType width={14} height={14} />
-              </span>
-              <p className="text-[13px] font-semibold text-ink">Text size</p>
-            </div>
-            <div className="flex items-center gap-3 pl-11">
-              <span className="text-[11px] text-muted">A</span>
-              <input type="range" min={1} max={3} value={s.textSize} aria-label="Text size" onChange={(e) => setSetting('textSize', Number(e.target.value) as 1 | 2 | 3)} className="w-full accent-[#D6226C]" />
-              <span className="text-[15px] text-muted">A</span>
-            </div>
-          </div>
-          <SwitchRow Icon={IconContrast} title="High contrast" text="Deeper colours, softer light" on={s.highContrast} onChange={(v) => setSetting('highContrast', v)} />
-          <SwitchRow Icon={IconMoon} title="Reduce motion" text="Calm, gentle animations only" on={s.reduceMotion} onChange={(v) => setSetting('reduceMotion', v)} />
-          <div className="flex items-center justify-between py-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blush text-brand">
-                <IconGlobe width={14} height={14} />
-              </span>
-              <div className="leading-tight">
-                <p className="text-[13px] font-semibold text-ink">Language</p>
-                <p className="text-[10.5px] text-muted">Hausa, Yorùbá, Igbo and Pidgin are coming</p>
+      <section className="flex flex-col gap-6 pb-7 pt-[30px]">
+        <div className="grid items-start gap-[22px] xl:grid-cols-[730fr_380fr]">
+          <div className="flex flex-col gap-[22px]">
+            <Panel title="Personal information" sub="The little details that make this yours.">
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Field label="First name"><input className="set-input" value={form.first} onChange={set('first')} /></Field>
+                <Field label="Last name"><input className="set-input" value={form.last} onChange={set('last')} /></Field>
               </div>
-            </div>
-            <select className="rounded-lg border border-blush bg-white px-3 py-1.5 text-xs text-ink outline-none" value="en" onChange={() => undefined}>
-              <option value="en">English</option>
-            </select>
-          </div>
-        </Card>
+              <Field label="Email address"><input type="email" className="set-input" value={form.email} onChange={set('email')} /></Field>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Field label="Date of birth"><input type="date" max={today()} className="set-input" value={form.dob} onChange={set('dob')} /></Field>
+                <Field label="Phone number"><input type="tel" className="set-input" value={form.phone} placeholder="+234 801 234 5678" onChange={set('phone')} /></Field>
+              </div>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Field label="Country">
+                  <select className="set-input" value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))}>
+                    {COUNTRIES.map((c) => <option key={c}>{c}</option>)}
+                  </select>
+                </Field>
+                <Field label="City">
+                  {form.country === 'Nigeria'
+                    ? <select className="set-input" value={form.city} onChange={set('city')}>{['', ...NIGERIAN_CITIES].map((c) => <option key={c} value={c}>{c || 'Choose a city'}</option>)}</select>
+                    : <input className="set-input" value={form.city} onChange={set('city')} />}
+                </Field>
+              </div>
+            </Panel>
 
-        <Card title="Your data">
-          <p className="mb-3 text-[11.5px] leading-relaxed text-muted">
-            Your diary is stored only on this device. Export a copy to keep a backup or share it with your clinic.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportData} className="btn-ghost !py-2 text-xs">Export my diary</button>
-            <button type="button" onClick={() => { signOut(); navigate('/auth/signin') }} className="btn-ghost !py-2 text-xs">Sign out</button>
-            <button type="button" onClick={removeAccount} className="btn-ghost !border-red-100 !py-2 text-xs !text-red-600 hover:!bg-red-50">Delete diary</button>
+            <Panel title="Your pregnancy">
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Field label="Estimated due date"><input type="date" className="set-input" value={form.edd} onChange={set('edd')} /></Field>
+                <Field label="Current stage"><input disabled className="set-input" value={`Week ${previewStage.week} · Trimester ${previewStage.trimester}`} /></Field>
+              </div>
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Field label="Preferred hospital" className="sm:flex-[2]"><input className="set-input" value={form.hospital} placeholder="Lagos University Teaching Hospital" onChange={set('hospital')} /></Field>
+                <Field label="Hospital phone"><input type="tel" className="set-input" value={form.hospitalPhone} placeholder="Used by “Call my hospital”" onChange={set('hospitalPhone')} /></Field>
+              </div>
+              <p className="-mt-1 text-[11px] leading-[1.45] text-[#99818D]">Changing your due date updates your weekly guidance.</p>
+            </Panel>
           </div>
-        </Card>
 
-        <FormError>{error}</FormError>
-        {flash && <p role="status" className="rounded-xl bg-blush px-4 py-2.5 text-center text-[12px] font-medium text-brand-deep">{flash}</p>}
-        <button type="button" onClick={save} disabled={!editingPersonal && !editingPregnancy} className="btn-primary w-full">
-          {editingPersonal || editingPregnancy ? 'Save changes' : 'All changes saved'}
-        </button>
-      </div>
-    </div>
+          <div className="flex flex-col gap-[22px]">
+            <Panel title="Gentle reminders">
+              {REMINDERS.map((r) => (
+                <div key={r.key} className="flex items-center gap-3.5">
+                  <div className="flex flex-1 flex-col gap-[3px] leading-[1.45]">
+                    <span className="text-[13px] font-medium text-ink">{r.title}</span>
+                    <span className="text-[11px] text-[#99818D]">{r.text}</span>
+                  </div>
+                  <Toggle on={s.reminders[r.key]} onChange={(v) => setReminder(r.key, v)} label={r.title} />
+                </div>
+              ))}
+              <label className="flex items-center gap-2 rounded-[10px] bg-[#FAF7F9] p-3 text-[11px] leading-[1.45]">
+                <span className="flex-1 text-[#99818D]">Reminder delivery</span>
+                <select
+                  value={s.delivery}
+                  onChange={(e) => update((d) => ({ ...d, settings: { ...d.settings, delivery: e.target.value as ReminderDelivery } }))}
+                  className="bg-transparent text-right text-muted outline-none"
+                >
+                  {DELIVERY.map((x) => <option key={x}>{x}</option>)}
+                </select>
+              </label>
+            </Panel>
+
+            <Panel title="Account & privacy">
+              {rows.map((r) => (
+                <button key={r.label} type="button" onClick={r.onClick} className="flex items-center gap-3 text-left text-[13px] leading-[1.45] text-muted transition hover:text-brand">
+                  <span className="flex-1">{r.label}</span>
+                  <ChevronRight size={15} className="text-[#99818D]" />
+                </button>
+              ))}
+              <button type="button" onClick={removeAccount} className="text-left text-[12px] leading-[1.45] text-[#BE4661] hover:underline">Delete account</button>
+            </Panel>
+          </div>
+        </div>
+
+        <p className="text-[10px] leading-[1.45] text-[#92848D]">Your changes are only applied when you save. Natal Diary keeps your personal information private.</p>
+      </section>
+
+      {(dirty || flash || error) && (
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-[18px] border border-edge bg-white px-5 py-3 shadow-lg">
+          <p className={`flex-1 text-[13px] ${error ? 'text-red-600' : 'text-muted'}`}>{error || flash || 'You have unsaved changes.'}</p>
+          {dirty && (
+            <>
+              <button type="button" onClick={() => { setForm(initial); setError('') }} className="app-btn-ghost !h-10">Discard</button>
+              <button type="button" onClick={save} className="auth-btn !h-10 !w-auto px-6">Save changes</button>
+            </>
+          )}
+        </div>
+      )}
+
+      <PasswordModal open={modal === 'password'} onClose={() => setModal(null)} change={changePassword} />
+
+      <Modal open={modal === 'privacy'} title="Privacy & data permissions" onClose={() => setModal(null)}>
+        <div className="space-y-3 text-[13px] leading-relaxed text-muted">
+          <p>Your diary lives only on this device, in your browser’s storage. Natal Diary has no server and never sends your health information anywhere.</p>
+          <p>Notifications: <span className="font-semibold text-ink">{typeof Notification === 'undefined' ? 'not supported in this browser' : Notification.permission}</span>. Appointment reminders appear while Natal Diary is open.</p>
+          <p>You can download a copy of your data at any time, or delete it completely from Account &amp; privacy.</p>
+        </div>
+        {typeof Notification !== 'undefined' && Notification.permission === 'default' && (
+          <button type="button" onClick={() => Notification.requestPermission().then(() => setModal(null))} className="auth-btn mt-5">Allow notifications</button>
+        )}
+      </Modal>
+
+      <Modal open={modal === 'help'} title="Help & support" onClose={() => setModal(null)}>
+        <div className="space-y-3 text-[13px] leading-relaxed text-muted">
+          <p><span className="font-semibold text-ink">In an emergency</span> — heavy bleeding, severe headache or blurred vision, fits, fever, or your baby moving less — call your hospital or <a href="tel:112" className="font-semibold text-brand">112</a> now.</p>
+          <p><span className="font-semibold text-ink">Questions about your care</span> belong with your doctor, midwife or nurse. Natal Diary helps you remember what to ask.</p>
+          <p><span className="font-semibold text-ink">Questions about the app?</span> Reach the Natal Diary team (SEN 322, Nile University) through your clinic’s pilot coordinator.</p>
+        </div>
+      </Modal>
+    </>
+  )
+}
+
+function PasswordModal({ open, onClose, change }: { open: boolean; onClose: () => void; change: (c: string, n: string) => Promise<void> }) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    if (next.length < 8 || !/\d/.test(next)) return setError('Use at least 8 characters, including a number.')
+    if (next !== confirm) return setError('The new passwords don’t match.')
+    try {
+      await change(current, next)
+      setDone(true)
+      setCurrent(''); setNext(''); setConfirm('')
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  return (
+    <Modal open={open} title="Change password" onClose={() => { setDone(false); setError(''); onClose() }}>
+      {done ? (
+        <p className="text-[13px] text-muted">Your password has been updated.</p>
+      ) : (
+        <form onSubmit={submit} className="space-y-3" noValidate>
+          <label className="block"><span className="set-label">Current password</span><input type="password" className="set-input" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
+          <label className="block"><span className="set-label">New password</span><input type="password" className="set-input" value={next} onChange={(e) => setNext(e.target.value)} /></label>
+          <label className="block"><span className="set-label">Confirm new password</span><input type="password" className="set-input" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+          <FormError>{error}</FormError>
+          <button type="submit" className="auth-btn">Update password</button>
+        </form>
+      )}
+    </Modal>
   )
 }

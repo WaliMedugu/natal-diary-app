@@ -1,315 +1,240 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { Card, Chip, Empty, FormError, Modal, StatusPill } from '../../components/ui'
-import {
-  IconCalendar, IconClock, IconHeart, IconWeight, IconRuler,
-  IconChevronR, IconCheck, IconPill, IconGlassWater, IconFootprints, IconMoon,
-  IconSparkles, IconMapPin, IconStethoscope, IconSyringe,
-} from '../../components/icons'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { UserRound, CalendarDays, Heart, Droplet, Clock3, ChevronRight, Plus, Minus } from 'lucide-react'
+import { Empty, Modal } from '../../components/ui'
+import { PageHeader } from '../../components/shell'
+import { TIP_ICON, symptomIcon } from '../../components/icons'
+import KickCounter from '../../components/KickCounter'
 import { useUser, firstName } from '../../lib/store'
-import { usePregnancy, useWeightGain, upcomingAppointments } from '../../lib/hooks'
-import { DAILY_ACTIVITIES, TIPS } from '../../lib/content'
-import { badge, daysBetween, formatHeader, formatTime, timeOfDayGreeting } from '../../lib/date'
-import { totalGainRange } from '../../lib/pregnancy'
+import { usePregnancy, upcomingAppointments } from '../../lib/hooks'
+import { DAILY_ADVICE, DASHBOARD_SYMPTOMS, SYMPTOMS, TIPS, TRIMESTER_INFO } from '../../lib/content'
+import { badge, dayOfYear, daysBetween, formatFull, formatShort, formatTime, relativeDay, timeOfDayGreeting } from '../../lib/date'
+import { formatWeight } from '../../lib/pregnancy'
 
-const ACTIVITY_ICON = { pill: IconPill, water: IconGlassWater, walk: IconFootprints, moon: IconMoon }
+const WATER_GOAL = 8
 
-function ProgressRing({ progress, label, value }: { progress: number; label: string; value: string | number }) {
-  const r = 52
+/** 150px "days to go" ring from the hero card. */
+function DaysRing({ progress, value, label }: { progress: number; value: number; label: string }) {
+  const r = 66
   const c = 2 * Math.PI * r
   return (
-    <div className="relative h-[130px] w-[130px] shrink-0">
-      <svg width="130" height="130" viewBox="0 0 130 130" role="img" aria-label={`${Math.round(progress * 100)}% of the way`}>
-        <circle cx="65" cy="65" r={r} fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="10" />
+    <div className="relative h-[150px] w-[150px] shrink-0">
+      <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label={`${Math.round(progress * 100)}% of the way`}>
+        <circle cx="75" cy="75" r={r} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="11" />
         <circle
-          cx="65" cy="65" r={r} fill="none" stroke="#fff" strokeWidth="10" strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - progress)} transform="rotate(-90 65 65)"
+          cx="75" cy="75" r={r} fill="none" stroke="#fff" strokeWidth="11" strokeLinecap="round"
+          strokeDasharray={c} strokeDashoffset={c * (1 - progress)} transform="rotate(-90 75 75)"
           className="transition-[stroke-dashoffset] duration-700"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-        <span className="font-serif text-[26px] italic leading-none">{value}</span>
-        <span className="mt-1 text-[9.5px] font-medium uppercase tracking-widest opacity-80">{label}</span>
+        <span className="font-serif text-[34px] font-semibold leading-[1.45]">{value}</span>
+        <span className="-mt-1 text-[12px] leading-[1.45]">{label}</span>
       </div>
     </div>
   )
 }
 
-function WeightModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { data, update } = useUser()
-  const g = usePregnancy()
-  const [kg, setKg] = useState('')
-  const [pre, setPre] = useState(data.profile.prePregnancyWeightKg?.toString() ?? '')
-  const [height, setHeight] = useState(data.profile.heightCm?.toString() ?? '')
-  const [error, setError] = useState('')
-  const needsBaseline = !data.profile.prePregnancyWeightKg
-
-  function save(e: FormEvent) {
-    e.preventDefault()
-    const w = Number(kg)
-    if (!w || w < 30 || w > 250) return setError('Please enter your weight in kilograms.')
-    if (needsBaseline && (!Number(pre) || Number(pre) < 30)) return setError('We need your pre-pregnancy weight to work out your gain.')
-    update((d) => ({
-      ...d,
-      profile: needsBaseline ? { ...d.profile, prePregnancyWeightKg: Number(pre), heightCm: Number(height) || d.profile.heightCm } : d.profile,
-      weights: [...d.weights.filter((x) => x.date !== g.today), { date: g.today, kg: w }],
-    }))
-    setKg('')
-    onClose()
-  }
-
-  return (
-    <Modal open={open} title="Log today's weight" onClose={onClose}>
-      <form onSubmit={save} className="space-y-4" noValidate>
-        {needsBaseline && (
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label" htmlFor="pre">Pre-pregnancy (kg)</label>
-              <input id="pre" type="number" inputMode="decimal" className="input" value={pre} onChange={(e) => setPre(e.target.value)} />
-            </div>
-            <div>
-              <label className="label" htmlFor="ht">Height (cm)</label>
-              <input id="ht" type="number" inputMode="decimal" className="input" value={height} onChange={(e) => setHeight(e.target.value)} />
-            </div>
-          </div>
-        )}
-        <div>
-          <label className="label" htmlFor="kg">Weight today (kg)</label>
-          <input id="kg" type="number" step="0.1" inputMode="decimal" autoFocus className="input" placeholder="66.2" value={kg} onChange={(e) => setKg(e.target.value)} />
-        </div>
-        <FormError>{error}</FormError>
-        <button type="submit" className="btn-primary w-full">Save weight</button>
-        {data.weights.length > 0 && (
-          <div>
-            <p className="label">Recent</p>
-            <ul className="space-y-1 text-[12px]">
-              {[...data.weights].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5).map((w) => (
-                <li key={w.date} className="flex justify-between text-muted"><span>{w.date}</span><span className="font-semibold text-ink">{w.kg} kg</span></li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </form>
-    </Modal>
+function Metric({ icon: Icon, label, value, note, onClick, to, children }: {
+  icon: typeof Heart; label: string; value: string; note: string; onClick?: () => void; to?: string; children?: React.ReactNode
+}) {
+  const body = (
+    <>
+      <span className="tile h-[42px] w-[42px]"><Icon size={20} strokeWidth={1.7} /></span>
+      <span className="min-w-0 flex-1 text-left leading-[1.45]">
+        <span className="block text-[11px] font-medium text-slate">{label}</span>
+        <span className="block truncate text-[18px] font-semibold text-coal">{value}</span>
+        <span className="block truncate text-[11px] text-slate">{note}</span>
+      </span>
+      {children}
+    </>
   )
+  const cls = 'card group flex h-[88px] items-center gap-3.5 p-[18px] transition hover:border-rose/40'
+  if (to) return <Link to={to} className={cls}>{body}</Link>
+  return <button type="button" onClick={onClick} className={cls}>{body}</button>
 }
 
 export default function Dashboard() {
   const { account, data, update } = useUser()
   const g = usePregnancy()
-  const weight = useWeightGain()
-  const [weightOpen, setWeightOpen] = useState(false)
+  const navigate = useNavigate()
+  const [kicksOpen, setKicksOpen] = useState(false)
 
   const upcoming = upcomingAppointments(data, g.today)
-  const next = upcoming[0]
-  const doneToday = data.activities[g.today] ?? []
-  const activities = DAILY_ACTIVITIES.filter((a) => !a.reminder || data.settings.reminders[a.reminder])
+  const nextAnc = upcoming.find((a) => a.type === 'ANC visit') ?? upcoming[0]
+  const water = data.water[g.today] ?? 0
+  const advice = DAILY_ADVICE[dayOfYear(g.today) % DAILY_ADVICE.length]
+  const tips = TIPS[g.trimester]
+  const tri = TRIMESTER_INFO[g.trimester]
+  const possible = DASHBOARD_SYMPTOMS.map((id) => SYMPTOMS.find((s) => s.id === id)!).filter((s) => s.trimesters.includes(g.trimester)).slice(0, 4)
   const born = data.pregnancy.birthDate
-  const babyWeeks = born ? Math.floor(daysBetween(born, g.today) / 7) : 0
 
-  const toggleActivity = (id: string) =>
-    update((d) => {
-      const cur = d.activities[g.today] ?? []
-      const nextList = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
-      return { ...d, activities: { ...d.activities, [g.today]: nextList } }
-    })
-
-  const weightNote = weight.gain === null
-    ? 'Tap to log'
-    : weight.status === 'on track'
-      ? 'On track'
-      : weight.status === 'below'
-        ? 'A little below the guide'
-        : 'A little above the guide'
-
-  const stats = [
-    { icon: IconCalendar, label: 'This week', value: `${g.week} of 40`, note: `Trimester ${g.trimester}`, to: '/app/journey' },
-    { icon: IconRuler, label: 'Baby size', value: g.info.size.replace(/^(a|an) /, (m) => m[0].toUpperCase() + m.slice(1)), note: `About ${g.info.lengthCm} cm`, to: '/app/journey' },
-    { icon: IconWeight, label: 'Weight gain', value: weight.gain === null ? '—' : `${weight.gain >= 0 ? '+' : ''}${weight.gain} kg`, note: weightNote, onClick: () => setWeightOpen(true) },
-    { icon: IconStethoscope, label: 'Next visit', value: next ? `${Number(badge(next.date).day)} ${badge(next.date).mon}` : 'None yet', note: next ? `${formatTime(next.time)}${next.location ? ` · ${next.location}` : ''}` : 'Tap to add one', to: '/app/appointments' },
-  ]
+  const setWater = (n: number) => update((d) => ({ ...d, water: { ...d.water, [g.today]: Math.max(0, Math.min(12, n)) } }))
 
   return (
-    <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-deep p-7 text-white shadow-soft lg:p-9">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-24 right-40 h-56 w-56 rounded-full bg-white/10" />
-        <div className="relative flex flex-wrap items-center justify-between gap-6">
-          <div className="min-w-[220px]">
-            <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-widest text-white/70">
-              {formatHeader(g.today)}
-            </p>
-            <h1 className="font-serif text-[30px] italic leading-tight lg:text-[36px]">
-              {timeOfDayGreeting()}, {firstName(account.name)}.
-            </h1>
-            <p className="mt-2 max-w-sm text-[12.5px] leading-relaxed text-white/80">
-              {born
-                ? `${data.pregnancy.babyName || 'Your little one'} is ${babyWeeks} week${babyWeeks === 1 ? '' : 's'} old. Rest, heal and let others help — you've done something extraordinary.`
-                : g.daysToGo < 0
-                  ? `You're ${-g.daysToGo} day${g.daysToGo === -1 ? '' : 's'} past your due date. Stay close to your clinic — baby will be here soon.`
-                  : `You and your little ${g.info.size.replace(/^(a|an) /, '')} are ${g.week} week${g.week === 1 ? '' : 's'} in. Small steps, soft days — you're doing beautifully.`}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-4">
-              {born ? (
-                <Link to="/app/immunisations" className="btn-primary !bg-white !px-5 !py-2.5 !text-xs !text-brand hover:!bg-blush">
-                  <IconSyringe width={13} height={13} /> Immunisation tracker
-                </Link>
-              ) : (
-                <Link to="/app/journey" className="btn-primary !bg-white !px-5 !py-2.5 !text-xs !text-brand hover:!bg-blush">
-                  This week's journey <IconChevronR width={13} height={13} />
-                </Link>
-              )}
-              <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-white/80">
-                <IconHeart width={13} height={13} /> {g.week} weeks of wonder
-              </span>
-            </div>
+    <>
+      <PageHeader title="Dashboard" subtitle={formatFull(g.today)} search={{ placeholder: 'Search Natal Diary' }} />
+
+      {/* Pregnancy overview */}
+      <section className="flex min-h-[202px] flex-wrap items-center gap-[31px] rounded-[26px] bg-[linear-gradient(90deg,#F17DB0_0%,#CF115F_100%)] px-[30px] py-[18px]">
+        {born
+          ? <DaysRing progress={Math.min(1, daysBetween(born, g.today) / 365)} value={Math.floor(daysBetween(born, g.today) / 7)} label="weeks old" />
+          : <DaysRing progress={g.progress} value={Math.max(0, g.daysToGo)} label="days to go" />}
+        <div className="flex min-w-[260px] max-w-[675px] flex-1 flex-col items-start gap-2.5">
+          <span className="rounded-[20px] bg-[#F580B1] px-2.5 py-[3px] text-[11px] font-medium leading-[1.45] text-white">
+            Trimester {g.trimester} · Week {g.week}, Day {g.day}
+          </span>
+          <h2 className="font-serif text-[28px] font-semibold leading-[1.45] text-white lg:text-[32px]">
+            {timeOfDayGreeting()}, {firstName(account.name)}
+          </h2>
+          <p className="max-w-[484px] text-[15px] leading-[1.45] text-white">
+            {g.daysToGo < 0
+              ? `You’re ${-g.daysToGo} days past your due date. Stay close to your hospital — your baby will be here soon.`
+              : `Your baby is about the size of ${g.info.size} — roughly ${g.info.lengthCm} cm long. Due date: ${formatFull(data.pregnancy.edd)}.`}
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Link to="/app/journey" className="flex h-[38px] w-[159px] items-center justify-center rounded-[13px] bg-white text-[13px] font-semibold text-rose-dark transition hover:bg-blush">
+              See this week&nbsp;&nbsp;›
+            </Link>
+            <button type="button" onClick={() => navigate('/app/symptoms?log=1')} className="flex h-[38px] w-[170px] items-center justify-center gap-1.5 rounded-[13px] bg-[#E95797] text-[13px] font-semibold text-white transition hover:brightness-95">
+              <Plus size={14} strokeWidth={2.4} /> Log how I feel
+            </button>
           </div>
-          {born
-            ? <ProgressRing progress={Math.min(1, babyWeeks / 52)} value={babyWeeks} label="weeks old" />
-            : <ProgressRing progress={g.progress} value={Math.max(0, g.daysToGo)} label="days to go" />}
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {stats.map((s) => {
-          const inner = (
-            <>
-              <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-blush text-brand">
-                <s.icon width={16} height={16} />
-              </div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">{s.label}</p>
-              <p className="mt-0.5 truncate font-serif text-[19px] italic text-ink">{s.value}</p>
-              <p className={`truncate text-[10.5px] ${s.label === 'Weight gain' && weight.status && weight.status !== 'on track' ? 'text-amber-600' : 'text-muted'}`}>{s.note}</p>
-            </>
-          )
-          return s.onClick ? (
-            <button key={s.label} type="button" onClick={s.onClick} className="card p-4 text-left transition hover:border-brand/40">{inner}</button>
-          ) : (
-            <Link key={s.label} to={s.to!} className="card p-4 transition hover:border-brand/40">{inner}</Link>
-          )
-        })}
+      {/* Pregnancy metrics */}
+      <section className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={UserRound} label="Baby’s size" value={`~${g.info.lengthCm} cm · ${formatWeight(g.info.weightG)}`} note={`Like ${g.info.size.replace(/\s*\(.*\)/, '')}`} to="/app/journey" />
+        <Metric icon={CalendarDays} label="Trimester" value={`${g.trimester} of 3`} note={tri.weeks} to="/app/journey" />
+        <Metric
+          icon={Heart}
+          label={nextAnc?.type === 'ANC visit' || !nextAnc ? 'Next ANC visit' : 'Next visit'}
+          value={nextAnc ? relativeDay(daysBetween(g.today, nextAnc.date)) : 'None yet'}
+          note={nextAnc ? `${formatShort(nextAnc.date)} · ${formatTime(nextAnc.time)}` : 'Tap to add one'}
+          to="/app/appointments"
+        />
+        <Metric
+          icon={Droplet}
+          label="Water today"
+          value={`${water} of ${WATER_GOAL} cups`}
+          note={water >= WATER_GOAL ? 'Goal reached — well done!' : 'Keep sipping, mama'}
+          onClick={() => setWater(water + 1)}
+        >
+          {water > 0 && (
+            <span
+              role="button"
+              tabIndex={0}
+              aria-label="Remove a cup"
+              onClick={(e) => { e.stopPropagation(); setWater(water - 1) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setWater(water - 1) } }}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-edge text-slate opacity-0 transition hover:text-rose group-hover:opacity-100"
+            >
+              <Minus size={13} />
+            </span>
+          )}
+        </Metric>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card title="Today's activities" className="xl:col-span-1" right={<span className="chip">{doneToday.filter((id) => activities.some((a) => a.id === id)).length} of {activities.length}</span>}>
-          <ul className="space-y-3">
-            {activities.map((a) => {
-              const done = doneToday.includes(a.id)
-              const Icon = ACTIVITY_ICON[a.icon]
-              return (
-                <li key={a.id}>
-                  <button type="button" onClick={() => toggleActivity(a.id)} aria-pressed={done} className="flex w-full items-center gap-3 text-left">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
-                      done ? 'bg-brand text-white' : 'bg-blush text-brand'
-                    }`}>
-                      {done ? <IconCheck width={13} height={13} /> : <Icon width={14} height={14} />}
-                    </span>
-                    <span className="min-w-0 flex-1 leading-tight">
-                      <span className={`block text-[12.5px] font-semibold ${done ? 'text-muted line-through' : 'text-ink'}`}>
-                        {a.title}
-                      </span>
-                      <span className="text-[10.5px] text-muted">{a.when}</span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </Card>
+      {/* Cards */}
+      <section className="grid gap-5 xl:grid-cols-[616fr_496fr]">
+        <div className="flex flex-col gap-[18px]">
+          <div className="card flex flex-col gap-2.5 p-[22px]">
+            <h3 className="card-title">Today’s advice</h3>
+            <div className="flex gap-3.5">
+              <span className="tile h-[42px] w-[42px]">{(() => { const I = TIP_ICON[advice.icon]; return <I size={20} strokeWidth={1.7} /> })()}</span>
+              <div className="flex flex-col gap-1">
+                <p className="text-[15px] font-semibold leading-[1.45] text-coal">{advice.title}</p>
+                <p className="text-[12px] leading-[1.45] text-slate">{advice.text}</p>
+              </div>
+            </div>
+            <div className="mt-2 flex gap-2">
+              <span className="pill bg-blush px-2.5 py-[3px] text-[11px] text-rose-dark">{advice.tag}</span>
+              <span className="pill bg-[#F7F7F8] px-2.5 py-[3px] text-[11px] text-[#60616B]">Reviewed by a midwife</span>
+            </div>
+          </div>
 
-        <Card
-          title={`Trimester ${g.trimester} tips`}
-          className="xl:col-span-1"
-          right={<span className="chip">Week {g.week}</span>}
-        >
-          <ul className="space-y-3.5">
-            {TIPS[g.trimester].map((t) => (
-              <li key={t.title} className="flex gap-3">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blush text-brand">
-                  <IconSparkles width={13} height={13} />
-                </span>
-                <div className="leading-snug">
-                  <p className="text-[12.5px] font-semibold text-ink">{t.title}</p>
-                  <p className="text-[11px] leading-relaxed text-muted">{t.text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card
-          title="Upcoming appointments"
-          className="xl:col-span-1"
-          right={<Link to="/app/appointments" className="text-[11px] font-semibold text-brand hover:underline">View all</Link>}
-        >
-          {upcoming.length === 0 ? (
-            <Empty>No visits scheduled. <Link to="/app/appointments" className="font-semibold text-brand">Add one</Link></Empty>
-          ) : (
-            <ul className="space-y-3">
-              {upcoming.slice(0, 3).map((a) => {
-                const b = badge(a.date)
+          <div className="card flex flex-col gap-3.5 p-[22px]">
+            <div className="flex items-center justify-between">
+              <h3 className="card-title">Trimester {g.trimester} tips</h3>
+              <Link to="/app/resources" className="card-link">More tips&nbsp;&nbsp;›</Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {tips.map((t, i) => {
+                const Icon = TIP_ICON[t.icon]
+                const pink = i === 0 || i === 3
+                const kicks = /kick/i.test(t.title)
                 return (
-                  <li key={a.id} className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-blush text-brand-deep">
-                      <span className="text-[13px] font-bold leading-none">{b.day}</span>
-                      <span className="text-[7.5px] uppercase opacity-80">{b.mon}</span>
-                    </span>
-                    <div className="min-w-0 flex-1 leading-tight">
-                      <p className="truncate text-[12.5px] font-semibold text-ink">{a.title}</p>
-                      <p className="flex items-center gap-2 truncate text-[10.5px] text-muted">
-                        <span className="flex items-center gap-1"><IconClock width={10} height={10} /> {formatTime(a.time)}</span>
-                        {a.location && <span className="flex min-w-0 items-center gap-1 truncate"><IconMapPin width={10} height={10} /> {a.location}</span>}
-                      </p>
-                    </div>
-                    <StatusPill status={a.status} />
-                  </li>
+                  <button
+                    key={t.title}
+                    type="button"
+                    onClick={() => (kicks ? setKicksOpen(true) : navigate('/app/resources'))}
+                    className={`flex min-h-[115px] flex-col items-start gap-[5px] rounded-[15px] p-[15px] text-left transition hover:ring-1 hover:ring-rose/30 ${pink ? 'bg-petal' : 'bg-[#F7F7F8]'}`}
+                  >
+                    <Icon size={18} strokeWidth={1.8} className="text-rose" />
+                    <span className="mt-1.5 text-[13px] font-semibold leading-[1.45] text-coal">{t.title}</span>
+                    <span className="text-[11px] leading-[1.45] text-slate">{t.text}{kicks && ' Tap to start.'}</span>
+                  </button>
                 )
               })}
-            </ul>
-          )}
-        </Card>
-      </div>
+            </div>
+          </div>
+        </div>
 
-      <Card
-        title="Managing appointments"
-        right={<Chip tone="solid">{upcoming.length} scheduled</Chip>}
-      >
-        {upcoming.length === 0 ? (
-          <Empty>Your clinic visits will appear here once you add them.</Empty>
-        ) : (
-          <div className="divide-y divide-blush">
-            {upcoming.slice(0, 5).map((a) => {
+        <div className="flex flex-col gap-[18px]">
+          <div className="card flex flex-col gap-2.5 p-[22px]">
+            <div className="flex items-center justify-between">
+              <h3 className="card-title">Upcoming appointments</h3>
+              <Link to="/app/appointments" className="card-link">View all&nbsp;&nbsp;›</Link>
+            </div>
+            {upcoming.length === 0 ? (
+              <Empty>No visits scheduled. <Link to="/app/appointments" className="font-semibold text-rose">Add one</Link></Empty>
+            ) : upcoming.slice(0, 3).map((a, i) => {
               const b = badge(a.date)
+              const first = i === 0
               return (
-                <Link to="/app/appointments" key={a.id} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                  <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-brand text-white">
-                    <span className="text-[15px] font-bold leading-none">{b.day}</span>
-                    <span className="text-[8px] uppercase opacity-80">{b.mon}</span>
+                <Link key={a.id} to="/app/appointments" className={`flex h-[55px] items-center gap-3 rounded-[15px] border border-edge p-[9px] transition hover:border-rose/40 ${first ? 'bg-petal' : 'bg-white'}`}>
+                  <span className={`flex h-11 w-[43px] shrink-0 flex-col items-center justify-center rounded-xl ${first ? 'bg-rose-dark text-white' : 'bg-blush text-rose-dark'}`}>
+                    <span className="text-[8px] font-semibold uppercase leading-[1.45]">{b.mon}</span>
+                    <span className="-mt-0.5 font-serif text-[21px] font-semibold leading-none">{b.day}</span>
                   </span>
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <p className="truncate text-[13px] font-semibold text-ink">{a.title}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px] text-muted">
-                      {a.who && <span>{a.who}</span>}
-                      {a.location && <span className="flex items-center gap-1"><IconMapPin width={11} height={11} /> {a.location}</span>}
-                      <span className="flex items-center gap-1"><IconClock width={11} height={11} /> {formatTime(a.time)}</span>
-                    </p>
-                  </div>
-                  <StatusPill status={a.status} className="hidden !px-3 !text-[10px] sm:inline" />
+                  <span className="min-w-0 flex-1 leading-[1.45]">
+                    <span className="block truncate text-[13px] font-semibold text-coal">{a.title}</span>
+                    <span className="flex items-center gap-1.5 truncate text-[11px] text-slate">
+                      <Clock3 size={10} /> {formatTime(a.time)}{a.location ? ` · ${a.location}` : ''}
+                    </span>
+                  </span>
                 </Link>
               )
             })}
           </div>
-        )}
-      </Card>
 
-      {weight.range && weight.band && (
-        <p className="text-center text-[10.5px] text-muted">
-          Weight guide for week {g.week}: about +{weight.range[0].toFixed(1)} to +{weight.range[1].toFixed(1)} kg so far
-          (total {totalGainRange(weight.band)[0]}–{totalGainRange(weight.band)[1]} kg by birth, based on your pre-pregnancy BMI).
-        </p>
-      )}
+          <div className="card flex flex-col gap-2 p-[22px]">
+            <div className="flex items-center justify-between">
+              <h3 className="card-title">Possible symptoms this trimester</h3>
+              <Link to="/app/symptoms" className="card-link shrink-0">All symptoms&nbsp;&nbsp;›</Link>
+            </div>
+            {possible.map((s) => {
+              const Icon = symptomIcon(s)
+              return (
+                <Link key={s.id} to={`/app/symptoms?s=${s.id}`} className="flex h-[39px] items-center gap-2.5 rounded-xl border border-edge bg-[#FAFAFA] p-[5px] pr-3 transition hover:border-rose/40">
+                  <span className="tile h-[29px] w-[29px]"><Icon size={16} strokeWidth={1.8} /></span>
+                  <span className="min-w-0 flex-1 leading-[1.45]">
+                    <span className="block text-[11px] font-semibold text-coal">{s.name.replace(' & ankles', '')}</span>
+                    <span className="block text-[10px] text-slate">{s.short}</span>
+                  </span>
+                  <ChevronRight size={15} className="text-[#BBBBC1]" />
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      </section>
 
-      <WeightModal open={weightOpen} onClose={() => setWeightOpen(false)} />
-    </div>
+      <Modal open={kicksOpen} title="Kick counter" onClose={() => setKicksOpen(false)}>
+        <KickCounter />
+      </Modal>
+
+    </>
   )
 }

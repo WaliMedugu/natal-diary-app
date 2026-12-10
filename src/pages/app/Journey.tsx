@@ -1,205 +1,191 @@
 import { useState } from 'react'
-import { Card, Chip } from '../../components/ui'
-import { IconCheck, IconRuler, IconWeight, IconHeart, IconSparkles, IconChevronL, IconChevronR } from '../../components/icons'
-import { BabyIllustration } from '../../components/Illustration'
+import { Link } from 'react-router-dom'
+import { Baby, UserRound, Sparkles, Square, SquareCheck, ChevronLeft, ChevronRight } from 'lucide-react'
+import { PageHeader } from '../../components/shell'
 import { useUser } from '../../lib/store'
 import { usePregnancy } from '../../lib/hooks'
-import { CHECKLISTS, TRIMESTER_INFO } from '../../lib/content'
-import { formatWeight, trimesterForWeek, weekInfo, lmpFromEdd } from '../../lib/pregnancy'
-import { addDays, formatLong, fromISODate, monthName, toISODate, weekStrip, weekdayName } from '../../lib/date'
+import { CHECKLISTS, TRIMESTER_INFO, type Trimester } from '../../lib/content'
+import { formatWeight, lmpFromEdd, sizeLabel, trimesterForWeek, weekInfo } from '../../lib/pregnancy'
+import { addDays, formatShort, formatTime, toISODate } from '../../lib/date'
+import fetus from '../../assets/fetus.jpg'
 
-const HEADLINES: Record<1 | 2 | 3, string> = {
-  1: 'Hello, tiny miracle.',
-  2: 'Hello, little dreamer.',
-  3: 'Almost in your arms.',
-}
+const TRIMESTER_WORD: Record<Trimester, string> = { 1: 'First', 2: 'Second', 3: 'Third' }
+const HEADLINE: Record<Trimester, string> = { 1: 'Hello, tiny miracle.', 2: 'Hello, little dreamer.', 3: 'Almost in your arms.' }
+const WINDOW = 13
 
 export default function Journey() {
   const { data, update } = useUser()
   const g = usePregnancy()
   const current = Math.min(40, Math.max(4, g.week))
-  const [viewWeek, setViewWeek] = useState(current)
-  const info = weekInfo(viewWeek)
-  const viewTri = trimesterForWeek(viewWeek)
-  const isCurrent = viewWeek === current
+  const [view, setView] = useState(current)
+  const info = weekInfo(view)
+  const tri = trimesterForWeek(view)
+  const start = Math.min(40 - WINDOW + 1, Math.max(4, view - 6))
+  const weeks = Array.from({ length: WINDOW }, (_, i) => start + i)
 
-  // The calendar dates that fall in the week being viewed.
-  const weekStart = addDays(lmpFromEdd(data.pregnancy.edd), viewWeek * 7)
-  const strip = isCurrent ? weekStrip(g.today) : Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
-  const busyDays = new Set([
-    ...data.appointments.map((a) => a.date),
-    ...data.symptoms.map((s) => toISODate(new Date(s.ts))),
-  ])
+  // Calendar span of the week being viewed, for logs and appointments.
+  const weekStart = addDays(lmpFromEdd(data.pregnancy.edd), view * 7)
+  const weekEnd = addDays(weekStart, 6)
+  const logs = data.symptoms.filter((s) => { const d = toISODate(new Date(s.ts)); return d >= weekStart && d <= weekEnd })
+  const visits = data.appointments.filter((a) => a.date >= weekStart && a.date <= weekEnd)
 
-  const checklist = CHECKLISTS[viewTri]
-  const doneCount = checklist.filter((c) => data.checklist[c.id]).length
+  const checklist = CHECKLISTS[tri]
   const toggle = (id: string) => update((d) => ({ ...d, checklist: { ...d.checklist, [id]: !d.checklist[id] } }))
 
-  const stripMonth = fromISODate(strip[3])
+  const details = [
+    { icon: Baby, title: 'Baby’s development', text: `${info.facts[0]} ${info.facts[1]}` },
+    {
+      icon: UserRound,
+      title: 'Logged Symptoms',
+      text: logs.length
+        ? `You logged ${logs.map((l) => l.name.toLowerCase()).filter((v, i, a) => a.indexOf(v) === i).join(', ')} this week.`
+        : info.facts[2],
+      to: '/app/symptoms',
+    },
+    {
+      icon: Sparkles,
+      title: 'Appointment(s) - if any',
+      text: visits.length
+        ? visits.map((v) => `${v.title} — ${formatShort(v.date)}, ${formatTime(v.time)}`).join(' · ')
+        : view === 24 ? 'From week 24 your baby has a growing chance of survival with specialist care if born early.' : 'No appointments this week. Add one if your clinic gave you a date.',
+      to: '/app/appointments',
+    },
+  ]
 
   return (
-    <div className="space-y-6">
-      <section className="card relative overflow-hidden !p-0">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-blush" />
-        <div className="relative flex flex-wrap items-center gap-6 p-7 lg:p-9">
-          <div className="min-w-[240px] flex-1">
-            <div className="flex items-center gap-2">
-              <button type="button" aria-label="Previous week" disabled={viewWeek <= 4} onClick={() => setViewWeek((w) => w - 1)}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-blush bg-white text-muted transition hover:text-brand disabled:opacity-40">
-                <IconChevronL width={13} height={13} />
-              </button>
-              <Chip tone={isCurrent ? 'soft' : 'solid'}>Week {viewWeek} of 40</Chip>
-              <button type="button" aria-label="Next week" disabled={viewWeek >= 40} onClick={() => setViewWeek((w) => w + 1)}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-blush bg-white text-muted transition hover:text-brand disabled:opacity-40">
-                <IconChevronR width={13} height={13} />
-              </button>
-              {!isCurrent && (
-                <button type="button" onClick={() => setViewWeek(current)} className="ml-1 text-[11px] font-semibold text-brand hover:underline">
-                  Back to this week
-                </button>
-              )}
-            </div>
-            <h1 className="mt-3 font-serif text-[30px] italic leading-tight text-ink lg:text-[36px]">
-              {isCurrent ? HEADLINES[viewTri] : viewWeek < current ? `Looking back at week ${viewWeek}.` : `A peek at week ${viewWeek}.`}
-            </h1>
-            <p className="mt-2 max-w-md text-[12.5px] leading-relaxed text-muted">
-              Your baby is about the size of {info.size}. {info.facts[0]}
-            </p>
-            <div className="mt-5 flex flex-wrap gap-6">
-              <span className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush text-brand">
-                  <IconRuler width={15} height={15} />
-                </span>
-                <span className="leading-tight">
-                  <span className="block font-serif text-[17px] italic text-ink">{info.lengthCm} cm</span>
-                  <span className="text-[10.5px] text-muted">{viewWeek < 20 ? 'Crown to rump' : 'Head to heel'}</span>
-                </span>
-              </span>
-              <span className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush text-brand">
-                  <IconWeight width={15} height={15} />
-                </span>
-                <span className="leading-tight">
-                  <span className="block font-serif text-[17px] italic text-ink">{formatWeight(info.weightG)}</span>
-                  <span className="text-[10.5px] text-muted">Approximate weight</span>
-                </span>
-              </span>
-            </div>
-          </div>
-          <BabyIllustration className="h-44 w-44 shrink-0" />
-        </div>
-      </section>
+    <>
+      <PageHeader title="My Journey" subtitle="Watch your baby grow, week by week" />
 
-      <div className="card">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-serif text-[16px] italic text-ink">{isCurrent ? 'This week' : `Week ${viewWeek}`}</h3>
-          <span className="chip">{monthName(stripMonth.getMonth())} {stripMonth.getFullYear()}</span>
+      <section className="flex flex-col gap-[21px]">
+        {/* Weekly baby development */}
+        <div className="flex flex-wrap items-center gap-7 rounded-[20px] bg-[#FBE5EE] px-6 py-5">
+          <img src={fetus} alt="Illustration of a baby curled in the womb" className="h-[200px] w-[200px] shrink-0 rounded-full object-cover lg:h-[267px] lg:w-[267px]" />
+          <div className="flex min-w-[260px] flex-1 flex-col gap-3">
+            <p className="text-[11px] font-semibold uppercase leading-[1.45] text-[#B72B61]">{TRIMESTER_WORD[tri]} trimester · Week {view}</p>
+            <h2 className="font-serif text-[28px] leading-[1.45] text-[#4B2838] lg:text-[32px]">
+              {view === current ? HEADLINE[tri] : view < current ? `Looking back at week ${view}.` : `A peek at week ${view}.`}
+            </h2>
+            <p className="text-[14px] leading-[1.45] text-[#795C6A]">{info.facts[0]} {info.facts[1]}</p>
+            <div className="flex flex-wrap gap-[22px]">
+              {[
+                [`${info.lengthCm} cm`, 'approx. length'],
+                [formatWeight(info.weightG), 'approx. weight'],
+                [sizeLabel(info), view === current ? 'this week' : `week ${view}`],
+              ].map(([v, l]) => (
+                <div key={l} className="min-w-[120px] flex-1">
+                  <p className="font-serif text-[21px] leading-[1.45] text-[#622D44]">{v}</p>
+                  <p className="text-[11px] leading-[1.45] text-[#846675]">{l}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] leading-[1.45] text-[#846675]">Every baby grows at their own pace. Illustration is not to scale.</p>
+          </div>
         </div>
-        <div className="grid grid-cols-7 gap-1.5">
-          {strip.map((iso) => {
-            const d = fromISODate(iso)
-            const isToday = iso === g.today
+
+        {/* Weekly timeline */}
+        <div className="card flex items-center gap-[9px] overflow-x-auto p-4">
+          <button type="button" aria-label="Previous week" disabled={view <= 4} onClick={() => setView((w) => w - 1)} className="flex h-10 w-[34px] shrink-0 items-center justify-center rounded-xl border border-edge bg-white text-coal disabled:opacity-40">
+            <ChevronLeft size={16} />
+          </button>
+          {weeks.map((w) => {
+            const sel = w === view
+            const past = w < current
             return (
-              <div
-                key={iso}
-                title={formatLong(iso)}
-                className={`flex flex-col items-center rounded-xl py-2.5 transition ${
-                  isToday ? 'bg-brand text-white shadow-soft' : 'bg-blush/50 text-muted'
+              <button
+                key={w}
+                type="button"
+                onClick={() => setView(w)}
+                aria-pressed={sel}
+                className={`flex h-[50px] min-w-[56px] flex-1 flex-col items-center justify-center rounded-[14px] p-1 transition ${
+                  sel ? 'bg-rose text-white' : past ? 'bg-blush hover:brightness-[0.98]' : 'border border-edge bg-white hover:bg-petal'
                 }`}
               >
-                <span className={`text-[9px] font-semibold uppercase ${isToday ? 'text-white/80' : ''}`}>{weekdayName(d.getDay(), true)}</span>
-                <span className={`text-[13px] font-bold ${isToday ? '' : 'text-ink'}`}>{d.getDate()}</span>
-                <span className={`mt-0.5 h-1 w-1 rounded-full ${busyDays.has(iso) ? (isToday ? 'bg-white' : 'bg-brand') : 'bg-transparent'}`} />
-              </div>
+                <span className={`text-[9px] font-medium uppercase leading-[1.45] ${sel ? 'text-white' : past ? 'text-rose' : 'text-slate'}`}>Week</span>
+                <span className={`text-[18px] font-semibold leading-[1.45] ${sel ? 'text-white' : past ? 'text-[#BD145B]' : 'text-[#5D5E68]'}`}>{w}</span>
+              </button>
             )
           })}
+          <button type="button" aria-label="Next week" disabled={view >= 40} onClick={() => setView((w) => w + 1)} className="flex h-10 w-[34px] shrink-0 items-center justify-center rounded-xl border border-edge bg-white text-coal disabled:opacity-40">
+            <ChevronRight size={16} />
+          </button>
         </div>
-      </div>
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card title={isCurrent ? 'This week in detail' : `Week ${viewWeek} in detail`} className="xl:col-span-2">
-          <ul className="space-y-4">
-            {[
-              { title: `The size of ${info.size}`, text: `About ${info.lengthCm} cm and ${formatWeight(info.weightG).toLowerCase()} — growing a little more every day.` },
-              ...info.facts.map((f) => ({ title: f, text: '' })),
-            ].map((d, i) => (
-              <li key={i} className="flex gap-3.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blush font-serif text-[13px] italic text-brand-deep">
-                  {i + 1}
-                </span>
-                <div className="leading-snug">
-                  <p className="text-[13px] font-semibold text-ink">{d.title}</p>
-                  {d.text && <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">{d.text}</p>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        {/* Details + checklist */}
+        <div className="grid gap-5 xl:grid-cols-[644fr_468fr]">
+          <div className="card flex flex-col gap-[15px] p-[22px]">
+            <h3 className="card-title">This week in detail</h3>
+            {details.map(({ icon: Icon, title, text, to }) => {
+              const inner = (
+                <>
+                  <span className="tile h-[38px] w-[38px] rounded-xl"><Icon size={20} strokeWidth={1.7} /></span>
+                  <span className="flex flex-col gap-px leading-[1.45]">
+                    <span className="text-[13px] font-semibold text-coal">{title}</span>
+                    <span className="text-[11px] text-slate">{text}</span>
+                  </span>
+                </>
+              )
+              return to
+                ? <Link key={title} to={to} className="flex gap-[13px] rounded-xl transition hover:bg-petal/60">{inner}</Link>
+                : <div key={title} className="flex gap-[13px]">{inner}</div>
+            })}
+          </div>
 
-        <Card title={`Trimester ${viewTri} checklist`} right={<span className="chip">{doneCount} of {checklist.length} done</span>}>
-          <ul className="space-y-3">
+          <div className="card flex flex-col gap-[9px] p-[22px]">
+            <h3 className="card-title">Week {view} checklist</h3>
             {checklist.map((c) => {
               const done = !!data.checklist[c.id]
               return (
-                <li key={c.id}>
-                  <button type="button" onClick={() => toggle(c.id)} aria-pressed={done} className="flex w-full items-start gap-3 text-left">
-                    <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition ${
-                      done ? 'bg-brand text-white' : 'border border-blush bg-white text-transparent hover:border-brand'
-                    }`}>
-                      <IconCheck width={11} height={11} />
-                    </span>
-                    <span className="leading-snug">
-                      <span className={`block text-[12.5px] font-semibold ${done ? 'text-muted line-through' : 'text-ink'}`}>
-                        {c.title}
-                      </span>
-                      {!done && <span className="mt-0.5 block text-[10.5px] text-muted">{c.text}</span>}
-                    </span>
-                  </button>
-                </li>
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => toggle(c.id)}
+                  aria-pressed={done}
+                  title={c.text}
+                  className={`flex min-h-[31px] items-center gap-2.5 rounded-[11px] p-2 text-left transition ${done ? 'bg-petal' : 'bg-[#FAFAFA] hover:bg-petal/60'}`}
+                >
+                  {done
+                    ? <SquareCheck size={17} className="shrink-0 text-white" fill="#E71B70" strokeWidth={2} />
+                    : <Square size={15} className="shrink-0 text-[#96969D]" strokeWidth={1.6} />}
+                  <span className={`text-[11px] leading-[1.45] ${done ? 'text-[#A2A2AA] line-through' : 'text-[#54545D]'}`}>{c.title}</span>
+                </button>
               )
             })}
-          </ul>
-          <p className="mt-4 flex items-center gap-1.5 rounded-xl bg-blush px-3 py-2.5 text-[10.5px] font-medium text-brand-deep">
-            <IconHeart width={12} height={12} /> Small steps count. Rest is productive too.
-          </p>
-        </Card>
-      </div>
-
-      <div>
-        <h3 className="mb-4 font-serif text-[18px] italic text-ink">Your three trimesters</h3>
-        <div className="grid gap-4 md:grid-cols-3">
-          {([1, 2, 3] as const).map((n) => {
-            const t = TRIMESTER_INFO[n]
-            const state = n < g.trimester ? 'done' : n === g.trimester ? 'now' : 'next'
-            return (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setViewWeek(n === g.trimester ? current : n === 1 ? 8 : n === 2 ? 14 : 28)}
-                className={`rounded-2xl border p-5 text-left transition ${
-                  state === 'now' ? 'border-brand bg-blush/60 shadow-soft' : 'border-blush bg-white hover:border-brand/40'
-                }`}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                    state === 'now' ? 'bg-brand text-white' : state === 'done' ? 'bg-blush text-brand-deep' : 'bg-cream text-muted'
-                  }`}>
-                    {state === 'done' ? <IconCheck width={15} height={15} /> : <IconSparkles width={15} height={15} />}
-                  </span>
-                  <span className={`text-[10px] font-semibold uppercase tracking-wider ${
-                    state === 'now' ? 'text-brand' : 'text-muted'
-                  }`}>
-                    {state === 'done' ? 'Completed' : state === 'now' ? 'You are here' : 'Up next'}
-                  </span>
-                </div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-muted">{t.weeks}</p>
-                <p className="mt-0.5 font-serif text-[17px] italic text-ink">Trimester {n}</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-muted">{t.title} — {t.text}</p>
-              </button>
-            )
-          })}
+          </div>
         </div>
-      </div>
-    </div>
+
+        {/* Trimesters */}
+        <div className="flex flex-col gap-2.5">
+          <h3 className="card-title">Your trimesters</h3>
+          <div className="grid gap-[18px] md:grid-cols-3">
+            {([1, 2, 3] as const).map((n) => {
+              const t = TRIMESTER_INFO[n]
+              const state = n < g.trimester ? 'done' : n === g.trimester ? 'now' : 'next'
+              const [lo, hi] = t.range
+              const pct = state === 'done' ? 1 : state === 'next' ? 0 : Math.min(1, Math.max(0, (g.week - lo + 1) / (hi - lo + 1)))
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setView(n === g.trimester ? current : Math.max(4, lo))}
+                  className={`flex flex-col items-start gap-[7px] rounded-[20px] p-[18px] text-left transition ${state === 'now' ? 'border-[0.5px] border-rose bg-petal' : 'border border-edge bg-white hover:border-rose/40'}`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="font-serif text-[18px] font-semibold leading-[1.45] text-coal">{t.name}</span>
+                    <span className={`pill px-2.5 py-[3px] text-[11px] ${state === 'now' ? 'bg-rose text-white' : 'bg-[#F7F7F8] text-[#62636D]'}`}>
+                      {state === 'done' ? 'Completed' : state === 'now' ? 'You are here' : 'Coming up'}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-semibold leading-[1.45] text-slate">{t.weeks}</span>
+                  <span className="text-[11px] leading-[1.45] text-slate">{t.text}</span>
+                  <span className="mt-auto h-1.5 w-full overflow-hidden rounded-[5px] bg-[#F2E5EC]">
+                    <span className="block h-full rounded-[5px] bg-rose" style={{ width: `${pct * 100}%` }} />
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+    </>
   )
 }

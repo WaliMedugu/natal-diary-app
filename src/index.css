@@ -2,35 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Brand tokens as RGB triplets (consumed by tailwind.config.js). */
+/* Figma tokens as RGB triplets (consumed by tailwind.config.js). */
 :root {
-  --brand: 214 34 108;      /* #D6226C */
-  --brand-deep: 156 27 82;  /* #9C1B52 */
-  --blush: 251 233 241;     /* #FBE9F1 */
-  --ink: 51 32 42;          /* #33202A */
-  --muted: 155 124 137;     /* #9B7C89 */
-  --cream: 255 249 244;     /* #FFF9F4 */
+  --brand: 221 34 107;      /* #DD226B  auth primary */
+  --brand-deep: 199 30 96;  /* #C71E60  links on articles */
+  --ink: 48 38 45;          /* #30262D  auth headings/body */
+  --muted: 121 111 119;     /* #796F77  auth secondary text */
+  --line: 233 225 229;      /* #E9E1E5  input borders */
+  --rose: 231 27 112;       /* #E71B70  app primary */
+  --rose-dark: 220 23 104;  /* #DC1768  app links */
+  --coal: 37 37 37;         /* #252525  app headings */
+  --slate: 125 125 137;     /* #7D7D89  app secondary text */
+  --edge: 239 227 233;      /* #EFE3E9  card borders */
+  --blush: 253 238 245;     /* #FDEEF5  icon tiles, soft fills */
+  --petal: 255 247 251;     /* #FFF7FB  highlighted rows */
+  --page: 245 245 245;      /* #F5F5F5  app background */
+  --cream: 249 247 248;     /* #F9F7F8  auth background */
 }
 
-/* Settings → Accessibility → High contrast */
+/* Settings → High contrast */
 :root.hc {
   --brand: 176 20 86;
-  --brand-deep: 120 14 60;
-  --blush: 240 200 218;
   --ink: 20 10 15;
-  --muted: 92 64 76;
-  --cream: 255 255 255;
+  --muted: 80 64 72;
+  --line: 190 170 180;
+  --rose: 190 15 88;
+  --rose-dark: 170 12 78;
+  --coal: 10 10 10;
+  --slate: 70 70 80;
+  --edge: 200 180 190;
 }
 
-/* Settings → Accessibility → Text size. Most sizes in the Figma build are px,
-   so we scale the whole app rather than the root font-size. */
+/* Settings → Text size */
 :root[data-text-size='1'] #root { zoom: 0.92; }
 :root[data-text-size='3'] #root { zoom: 1.12; }
 
-/* Settings → Accessibility → Reduce motion (and the OS-level preference). */
-:root.reduce-motion *,
-:root.reduce-motion *::before,
-:root.reduce-motion *::after {
+/* Reduce motion (setting + OS preference) */
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
@@ -39,34 +47,50 @@
 }
 
 @layer base {
-  html {
-    @apply antialiased;
-  }
-  body {
-    @apply bg-cream font-sans text-[14px] text-ink;
-  }
+  html { @apply antialiased; }
+  body { @apply bg-page font-sans text-coal; }
 }
 
 @layer components {
-  .card {
-    @apply rounded-2xl border border-blush bg-white p-5 shadow-soft;
+  /* ---------- Auth (onboarding) ---------- */
+  .auth-label { @apply mb-2 block text-[13px] font-medium leading-[1.45] text-ink; }
+  .auth-input {
+    @apply h-[52px] w-full rounded-[10px] border border-line bg-white px-4 text-[14px] leading-[1.45] text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15;
   }
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-[13px] font-semibold text-white transition hover:bg-brand-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  .auth-input[aria-invalid='true'] { @apply border-red-300 focus:border-red-400 focus:ring-red-100; }
+  .auth-btn {
+    @apply inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-brand px-5 text-[14px] font-semibold text-white transition hover:brightness-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
   }
-  .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-blush bg-white px-6 py-3 text-[13px] font-semibold text-brand-deep transition hover:bg-blush disabled:cursor-not-allowed disabled:opacity-60;
+  .auth-note { @apply rounded-xl bg-[#FFF5F8] px-[18px] py-4 text-[13px] leading-[1.45] text-muted; }
+
+  /* ---------- App ---------- */
+  .card { @apply rounded-[20px] border border-edge bg-white; }
+  .card-title { @apply text-[17px] font-semibold leading-[1.45] text-coal; }
+  .card-link { @apply text-[12px] font-medium text-rose-dark hover:underline; }
+  .tile { @apply flex shrink-0 items-center justify-center rounded-[13px] bg-blush text-rose; }
+  .pill { @apply inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-medium leading-[1.45]; }
+  .app-label { @apply mb-[7px] block text-[12px] font-medium text-[#474851]; }
+  .app-input {
+    @apply h-11 w-full rounded-[13px] border border-edge bg-white px-3.5 text-[14px] text-coal outline-none transition placeholder:text-[#89898F] focus:border-rose focus:ring-2 focus:ring-rose/15;
   }
-  .input {
-    @apply w-full rounded-xl border border-blush bg-white px-3.5 py-2.5 text-[13px] text-ink outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-2 focus:ring-brand/15;
+  .app-btn {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-[13px] bg-rose px-5 text-[13px] font-semibold text-white transition hover:brightness-95 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60;
   }
-  .input[aria-invalid='true'] {
-    @apply border-red-300 focus:border-red-400 focus:ring-red-100;
+  .app-btn-ghost {
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-[13px] border border-edge bg-white px-5 text-[13px] font-semibold text-[#555560] transition hover:bg-petal;
   }
-  .label {
-    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted;
+  /* Settings form fields */
+  .set-label { @apply mb-[7px] block text-[12px] text-muted; }
+  .set-input {
+    @apply h-[47px] w-full rounded-[10px] border border-line bg-white px-3.5 text-[13px] text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:bg-[#FAF8F9] disabled:text-muted;
   }
-  .chip {
-    @apply inline-flex items-center rounded-full bg-blush px-3 py-1 text-[10.5px] font-semibold text-brand-deep;
-  }
+}
+
+/* Figma selects: plain field with a small chevron, not the OS control. */
+select.auth-input, select.set-input, select.app-input {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23796F77' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  padding-right: 40px;
 }

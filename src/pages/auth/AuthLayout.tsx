@@ -1,76 +1,95 @@
+import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { IconHeart } from '../../components/icons'
-import { PregnantIllustration } from '../../components/Illustration'
+import { Modal } from '../../components/ui'
+import logo from '../../assets/logo.png'
+import illustration from '../../assets/mother-illustration.jpg'
 
-const STEPS = ['Welcome', 'About you', 'About baby', 'All set']
-
-function stepLabel(pathname: string) {
-  if (pathname.includes('signin')) return '01 : Login'
-  if (pathname.includes('signup')) return '02 : Sign up'
-  if (pathname.includes('about-you')) return '03 : Personal information'
-  if (pathname.includes('about-baby')) return '04 : Pregnancy information'
-  if (pathname.includes('recap')) return '05 : Information preview'
-  return '01 : Login'
-}
-
-function stepIndex(pathname: string) {
-  if (pathname.includes('about-you')) return 1
-  if (pathname.includes('about-baby')) return 2
-  if (pathname.includes('recap')) return 3
-  return 0
-}
-
+/** Figma 01–05: brand story panel (520px) + white form panel (636px content). */
 export default function AuthLayout() {
   const { pathname } = useLocation()
-  const step = stepIndex(pathname)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const onboarding = /about-you|about-baby|recap/.test(pathname)
 
   return (
     <div className="flex min-h-screen bg-cream">
-      <aside className="relative hidden w-[44%] overflow-hidden bg-[#FBEAF1] p-10 text-ink lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/35" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/30" />
-
-        <Link to="/auth/signin" className="relative flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-brand shadow-soft">
-            <IconHeart width={20} height={20} />
-          </span>
-          <span className="font-serif text-[20px] italic text-brand-deep">Natal Diary</span>
+      <aside className="sticky top-0 hidden h-screen min-h-[760px] w-[520px] shrink-0 flex-col gap-7 overflow-hidden bg-[linear-gradient(135deg,#FFF4F7_0%,#F7D7E3_71.43%)] px-11 py-10 lg:flex">
+        <Link to="/auth/signin" className="flex items-center gap-3">
+          <img src={logo} alt="" className="h-[52px] w-[42px] object-contain" />
+          <span className="font-serif text-[26px] leading-[1.45] text-brand">natal diary</span>
         </Link>
 
-        <div className="relative mt-14">
-          <h1 className="font-serif text-[38px] italic leading-tight">
-            A little guidance.<br />A lot of love.
+        <div className="flex flex-col gap-3">
+          <h1 className="font-serif text-[38px] leading-[1.45] text-ink">
+            A little guidance.
+            <br />
+            A lot of love.
           </h1>
-          <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-muted">
-            Every kick, every craving, every quiet wonder — kept safe in one
-            gentle place, from the first flutter to the first hello.
+          <p className="text-[15px] leading-[1.45] text-muted">
+            Your companion from the first flutter
+            <br />
+            to the first hello.
           </p>
         </div>
 
-        <div className="relative mt-auto">
-          <PregnantIllustration className="mx-auto w-full max-w-[300px]" />
-          <div className="mt-6 flex items-center justify-center gap-2.5">
-            {STEPS.map((label, i) => (
-              <span
-                key={label}
-                title={label}
-                className={`h-2 rounded-full transition-all ${
-                  i === step ? 'w-7 bg-brand' : i < step ? 'w-2 bg-brand/60' : 'w-2 bg-brand/20'
-                }`}
-              />
-            ))}
-          </div>
+        <img
+          src={illustration}
+          alt="Watercolour illustration of a pregnant woman resting among magnolias"
+          className="h-[392px] w-[432px] shrink-0 rounded-[120px] object-cover"
+        />
+
+        <div className="flex flex-col gap-3">
+          <p className="font-serif text-[21px] leading-[1.45] text-ink">
+            Every journey is unique.
+            <br />
+            You don’t have to navigate yours alone.
+          </p>
+          <p className="text-[10px] font-semibold uppercase leading-[1.45] text-muted">Informed. Supported. Empowered.</p>
         </div>
+
+        <p className="mt-auto text-[12px] leading-[1.45] text-muted">Made with care, for you and your little one.</p>
       </aside>
 
-      <main className="relative flex flex-1 items-center justify-center p-6">
-        <p className="absolute right-8 top-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-brand/45">
-          {stepLabel(pathname)}
-        </p>
-        <div className="w-full max-w-md">
+      <main className="flex min-h-screen flex-1 flex-col justify-between gap-12 bg-white px-6 pb-8 pt-11 sm:px-12 xl:px-[142px]">
+        <div className="mx-auto flex w-full max-w-[636px] items-start gap-2">
+          <p className="flex-1 text-[10px] font-semibold uppercase leading-[1.45] text-muted">
+            {onboarding ? 'Let’s make this yours' : 'Your mobile pregnancy companion'}
+          </p>
+          <button type="button" onClick={() => setHelpOpen(true)} className="text-[12px] font-medium leading-[1.45] text-brand hover:underline">
+            Need help?
+          </button>
+        </div>
+
+        <div className="mx-auto w-full max-w-[636px]">
           <Outlet />
         </div>
+
+        <div className="mx-auto flex w-full max-w-[636px] flex-col gap-1.5 text-center text-[11px] leading-[1.45] text-muted">
+          <p>
+            <button type="button" onClick={() => setHelpOpen(true)} className="hover:text-brand">Privacy policy</button>
+            <span className="mx-2.5">·</span>
+            <button type="button" onClick={() => setHelpOpen(true)} className="hover:text-brand">Terms of use</button>
+          </p>
+          <p>A companion to your care, not a replacement for it.</p>
+        </div>
       </main>
+
+      <Modal open={helpOpen} title="We’re here to help" onClose={() => setHelpOpen(false)}>
+        <div className="space-y-3 text-[13px] leading-relaxed text-muted">
+          <p>
+            <span className="font-semibold text-ink">Your privacy.</span> Natal Diary keeps your diary on this device only.
+            Nothing is sent to a server, so it works offline and uses no data after the first load.
+          </p>
+          <p>
+            <span className="font-semibold text-ink">Not medical advice.</span> Natal Diary offers general guidance reviewed
+            against WHO and Nigerian antenatal recommendations. It never replaces your doctor, midwife or nurse.
+          </p>
+          <p>
+            <span className="font-semibold text-ink">In an emergency</span> — heavy bleeding, severe headache, fits, or your
+            baby moving less — call your hospital or <a href="tel:112" className="font-semibold text-brand">112</a> now.
+          </p>
+        </div>
+        <button type="button" onClick={() => setHelpOpen(false)} className="auth-btn mt-5">Got it</button>
+      </Modal>
     </div>
   )
 }

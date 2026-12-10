@@ -79,9 +79,9 @@ export function formatRelative(ts: number): string {
   const iso = toISODate(d)
   const diff = daysBetween(iso, today())
   const time = formatTime(`${d.getHours()}:${d.getMinutes()}`)
-  if (diff === 0) return `Today · ${time}`
-  if (diff === 1) return `Yesterday · ${time}`
-  return `${d.getDate()} ${monthName(d.getMonth(), true)} · ${time}`
+  if (diff === 0) return `Today, ${time}`
+  if (diff === 1) return `Yesterday, ${time}`
+  return `${weekdayName(d.getDay(), true)}, ${d.getDate()} ${monthName(d.getMonth(), true)} · ${time}`
 }
 
 export function timeOfDayGreeting(d: Date = new Date()): string {
@@ -108,4 +108,36 @@ export function monthGrid(year: number, month: number): (string | null)[] {
   for (let i = 1; i <= days; i++) cells.push(toISODate(new Date(year, month, i)))
   while (cells.length % 7) cells.push(null)
   return cells
+}
+
+/** "Sunday, 28 March 2027" */
+export function formatFull(iso: string): string {
+  const d = fromISODate(iso)
+  return `${weekdayName(d.getDay())}, ${d.getDate()} ${monthName(d.getMonth())} ${d.getFullYear()}`
+}
+
+/** "Fri, 11 Dec" */
+export function formatShort(iso: string): string {
+  const d = fromISODate(iso)
+  return `${weekdayName(d.getDay(), true)}, ${d.getDate()} ${monthName(d.getMonth(), true)}`
+}
+
+/** "12 Nov 2026" */
+export function formatMedium(iso: string): string {
+  const d = fromISODate(iso)
+  return `${d.getDate()} ${monthName(d.getMonth(), true)} ${d.getFullYear()}`
+}
+
+/** "Today", "Tomorrow", "In 3 days", "2 days ago" */
+export function relativeDay(days: number): string {
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  if (days === -1) return 'Yesterday'
+  return days > 0 ? `In ${days} days` : `${-days} days ago`
+}
+
+/** Day of year, used to rotate daily content. */
+export function dayOfYear(iso: string): number {
+  const d = fromISODate(iso)
+  return Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / DAY_MS)
 }

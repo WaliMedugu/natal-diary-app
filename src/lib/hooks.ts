@@ -127,7 +127,7 @@ export function useAppointmentReminders() {
     const check = () => {
       const now = Date.now()
       const due = data.appointments.filter((a) => {
-        if (a.status === 'Completed' || a.status === 'Missed' || a.remindedAt) return false
+        if (a.status === 'Completed' || a.status === 'Missed' || a.remindedAt || !a.reminder) return false
         const at = new Date(`${a.date}T${a.time || '09:00'}`).getTime()
         return at - now <= 24 * 3_600_000 && at > now
       })

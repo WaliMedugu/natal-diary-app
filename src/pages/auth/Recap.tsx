@@ -1,11 +1,29 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { IconChevronR, IconCheck, IconChevronL } from '../../components/icons'
+import { ArrowLeft } from 'lucide-react'
+import { AuthHeading, PrimaryButton, StepBar } from '../../components/auth'
 import { useUser, firstName, recommendedAppointments } from '../../lib/store'
 import { gestation } from '../../lib/pregnancy'
 import { formatLong } from '../../lib/date'
 
-const SEX_LABEL = { girl: "It's a girl", boy: "It's a boy", surprise: 'A surprise' }
+const TRIMESTER_NAME = { 1: 'First', 2: 'Second', 3: 'Third' } as const
+
+function Section({ title, to, rows }: { title: string; to: string; rows: [string, string][] }) {
+  return (
+    <section className="flex flex-col gap-[15px] rounded-[14px] bg-[#FAF8F9] px-[22px] py-5">
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 text-[14px] font-semibold leading-[1.45] text-ink">{title}</h2>
+        <Link to={to} className="text-[12px] leading-[1.45] text-brand hover:underline">Edit</Link>
+      </div>
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex gap-3 text-[12px] leading-[1.45]">
+          <span className="flex-1 text-muted">{k}</span>
+          <span className="flex-1 text-right font-medium text-ink">{v}</span>
+        </div>
+      ))}
+    </section>
+  )
+}
 
 export default function Recap() {
   const { account, data, update } = useUser()
@@ -15,17 +33,8 @@ export default function Recap() {
   const p = data.profile
   const upcoming = recommendedAppointments(data.pregnancy.edd, p.hospitalName)
 
-  const rows = [
-    { label: 'Name', value: account.name },
-    { label: 'Location', value: p.location || '—' },
-    { label: 'Estimated due date', value: formatLong(data.pregnancy.edd) },
-    { label: 'Currently', value: `${g.week} weeks${g.day ? `, ${g.day} days` : ''} along` },
-    { label: 'Baby', value: SEX_LABEL[data.pregnancy.babySex] },
-    { label: 'Blood group · genotype', value: `${p.bloodGroup ?? '—'} · ${p.genotype ?? '—'}` },
-    { label: 'Clinic', value: p.hospitalName || '—' },
-  ]
-
-  function finish() {
+  function finish(e: React.FormEvent) {
+    e.preventDefault()
     update((d) => ({
       ...d,
       onboarded: true,
@@ -35,51 +44,41 @@ export default function Recap() {
   }
 
   return (
-    <div>
-      <span className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-full bg-blush text-brand">
-        <IconCheck width={22} height={22} />
-      </span>
-      <h1 className="mb-2 font-serif text-[32px] italic leading-tight text-ink">
-        Looking good, {firstName(account.name)}.
-      </h1>
-      <p className="mb-8 text-[13px] leading-relaxed text-muted">
-        Everything is in place. Here's the little story we'll be following.
-      </p>
+    <form className="flex flex-col gap-[22px]" onSubmit={finish}>
+      <StepBar step={3} />
+      <Link to="/auth/about-baby" className="-mt-[2px] flex items-center gap-2 text-[13px] leading-[1.45] text-muted hover:text-brand">
+        <ArrowLeft size={13} /> Back
+      </Link>
+      <AuthHeading size={32} title={`Looking good, ${firstName(account.name)}.`} sub="Check your details before we begin your journey." />
 
-      <div className="card mb-4 !p-2">
-        {rows.map((r) => (
-          <div
-            key={r.label}
-            className="flex items-center justify-between gap-4 border-b border-blush px-3.5 py-3 text-[13px] last:border-0"
-          >
-            <span className="text-muted">{r.label}</span>
-            <span className="text-right font-semibold text-ink">{r.value}</span>
-          </div>
-        ))}
-      </div>
+      <Section
+        title="Personal information"
+        to="/auth/about-you"
+        rows={[
+          ['Full name', account.name],
+          ['Date of birth', p.dob ? formatLong(p.dob) : '—'],
+          ['Location', [p.city, p.country].filter(Boolean).join(', ') || '—'],
+        ]}
+      />
+      <Section
+        title="Pregnancy information"
+        to="/auth/about-baby"
+        rows={[
+          ['Estimated due date', formatLong(data.pregnancy.edd)],
+          ['Current stage', `Week ${g.week} · ${TRIMESTER_NAME[g.trimester]} trimester`],
+          ['Pregnancy', p.firstPregnancy === 'no' ? 'Not my first' : 'First pregnancy'],
+        ]}
+      />
 
       {upcoming.length > 0 && (
-        <label className="mb-6 flex items-start gap-3 rounded-2xl bg-blush p-4 text-[12px] leading-relaxed text-brand-deep">
-          <input type="checkbox" checked={addVisits} onChange={(e) => setAddVisits(e.target.checked)} className="mt-0.5 accent-[#D6226C]" />
-          <span>
-            <span className="font-semibold">Add my recommended antenatal visits.</span> WHO recommends at least
-            eight contacts. We'll pencil in the {upcoming.length} still ahead of you as “Pending” — just confirm
-            the dates your clinic gives you.
-          </span>
+        <label className="flex items-start gap-2.5 text-[12px] leading-[1.45] text-muted">
+          <input type="checkbox" checked={addVisits} onChange={(e) => setAddVisits(e.target.checked)} className="mt-0.5 h-3.5 w-3.5 accent-[#DD226B]" />
+          Add my {upcoming.length} recommended antenatal visits (WHO recommends at least eight). I’ll confirm the dates my clinic gives me.
         </label>
       )}
 
-      <div className="flex items-center gap-3">
-        <Link to="/auth/about-baby" className="btn-ghost !px-5">
-          <IconChevronL width={14} height={14} /> Edit
-        </Link>
-        <button type="button" onClick={finish} className="btn-primary flex-1">
-          Take me to my dashboard <IconChevronR width={14} height={14} />
-        </button>
-      </div>
-      <p className="mt-4 text-center text-[11.5px] text-muted">
-        You can edit any of this later in Settings.
-      </p>
-    </div>
+      <p className="auth-note">You’re all set. Your dashboard will be tailored to your pregnancy stage.</p>
+      <PrimaryButton>Take me to my dashboard</PrimaryButton>
+    </form>
   )
 }

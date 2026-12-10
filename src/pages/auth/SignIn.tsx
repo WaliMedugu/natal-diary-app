@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { IconHeart, IconChevronR, IconSparkles } from '../../components/icons'
 import { FormError, Modal } from '../../components/ui'
+import { AuthHeading, Field, GoogleButton, Input, OrDivider, PrimaryButton } from '../../components/auth'
 import { useStore } from '../../lib/store'
 
 export default function SignIn() {
@@ -15,12 +15,12 @@ export default function SignIn() {
   const [remember, setRemember] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [forgotOpen, setForgotOpen] = useState(false)
+  const [info, setInfo] = useState<'forgot' | 'google' | null>(null)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
-    if (!email || !password) return setError('Please enter your email and password.')
+    if (!email || !password) return setError('Please enter your email address and password.')
     setBusy(true)
     try {
       await signIn(email, password, remember)
@@ -38,68 +38,45 @@ export default function SignIn() {
   }
 
   return (
-    <div>
-      <span className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blush text-brand">
-        <IconHeart width={22} height={22} />
-      </span>
-      <h1 className="mb-2 font-serif text-[32px] italic leading-tight text-ink">
-        Welcome back, mama.
-      </h1>
-      <p className="mb-8 text-[13px] leading-relaxed text-muted">
-        Your diary missed you. Let's pick up right where you left off.
-      </p>
+    <form className="flex flex-col gap-[22px]" onSubmit={onSubmit} noValidate>
+      <AuthHeading title="Welcome back, mama." sub="A little check-in for you and your growing baby." />
 
-      <form className="space-y-4" onSubmit={onSubmit} noValidate>
-        <div>
-          <label className="label" htmlFor="email">Email</label>
-          <input id="email" type="email" autoComplete="email" className="input" placeholder="adaeze.okafor@email.com"
-            value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="password">Password</label>
-          <input id="password" type="password" autoComplete="current-password" className="input" placeholder="••••••••"
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        <div className="flex items-center justify-between text-[12px]">
-          <label className="flex items-center gap-2 text-muted">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-[#D6226C]" />
-            Remember me
-          </label>
-          <button type="button" onClick={() => setForgotOpen(true)} className="font-semibold text-brand hover:underline">
-            Forgot password?
-          </button>
-        </div>
-        <FormError>{error}</FormError>
-        <button type="submit" disabled={busy} className="btn-primary w-full">
-          {busy ? 'Signing in…' : <>Sign in <IconChevronR width={14} height={14} /></>}
-        </button>
-      </form>
+      <Field label="Email address">
+        <Input type="email" autoComplete="email" placeholder="amara.okafor@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <Field label="Password">
+        <Input type="password" autoComplete="current-password" placeholder="••••••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
 
-      <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-muted">
-        <span className="h-px flex-1 bg-blush" /> or <span className="h-px flex-1 bg-blush" />
+      <div className="flex items-center gap-2 text-[12px] leading-[1.45]">
+        <label className="flex flex-1 items-center gap-2 text-muted">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-3.5 w-3.5 accent-[#555]" />
+          Keep me signed in
+        </label>
+        <button type="button" onClick={() => setInfo('forgot')} className="text-brand hover:underline">Forgot password?</button>
       </div>
-      <button type="button" onClick={demo} className="btn-ghost w-full">
-        <IconSparkles width={14} height={14} /> Explore with a demo diary
-      </button>
 
-      <p className="mt-6 text-center text-[12.5px] text-muted">
+      <FormError>{error}</FormError>
+      <PrimaryButton busy={busy}>{busy ? 'Logging in…' : 'Log in'}</PrimaryButton>
+
+      <OrDivider />
+      <GoogleButton onClick={() => setInfo('google')} />
+
+      <p className="text-center text-[13px] leading-[1.45] text-ink">
         New to Natal Diary?{' '}
-        <Link to="/auth/signup" className="font-semibold text-brand hover:underline">
-          Create an account
-        </Link>
+        <Link to="/auth/signup" className="text-brand hover:underline">Create an account</Link>
+        <span className="mx-2 text-muted">·</span>
+        <button type="button" onClick={demo} className="text-muted hover:text-brand">Try the demo</button>
       </p>
 
-      <Modal open={forgotOpen} title="Forgot your password?" onClose={() => setForgotOpen(false)}>
+      <Modal open={info !== null} title={info === 'forgot' ? 'Forgot your password?' : 'Google sign-in'} onClose={() => setInfo(null)}>
         <p className="text-[13px] leading-relaxed text-muted">
-          Your diary is stored privately on this device — we never send it to a server, which keeps it
-          working offline and free of data costs. That also means there is no email reset.
+          {info === 'forgot'
+            ? 'Your diary is stored privately on this device and never sent to a server, so there is no email reset. If you can’t remember your password, create a new diary with a different email — your clinic records are not affected.'
+            : 'Google sign-in needs a server to verify your account. Natal Diary currently keeps everything on your device, so please sign in with your email for now.'}
         </p>
-        <p className="mt-3 text-[13px] leading-relaxed text-muted">
-          If you can’t remember your password, create a new diary with a different email. Your clinic
-          records and antenatal card are not affected.
-        </p>
-        <button type="button" onClick={() => setForgotOpen(false)} className="btn-primary mt-5 w-full">Got it</button>
+        <button type="button" onClick={() => setInfo(null)} className="auth-btn mt-5">Got it</button>
       </Modal>
-    </div>
+    </form>
   )
 }
