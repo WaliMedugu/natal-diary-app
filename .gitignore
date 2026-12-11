@@ -1,6 +1,7 @@
-.vercel
 node_modules
-.claude/
-
+dist
+*.tsbuildinfo
 .vercel
 .env*
+.claude/
+presentation/
